@@ -1,11 +1,16 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
-import AnimatedCard from '@/components/AnimatedCard'
 import { MONTHS } from '@/lib/constants'
+import { getTodayET } from '@/lib/getTodayET'
+import { GENERIC_QUESTION } from '@/lib/devotionUtils'
+import { useSession } from '@/components/SessionProvider'
+import AnimatedCard from '@/components/AnimatedCard'
+import PinGate from '@/components/PinGate'
+import SafetyAwareTextarea from '@/components/SafetyAwareTextarea'
+import { BookmarkIcon, ChevronRightIcon, HeartIcon, PlusIcon } from '@/components/icons'
 
 type JournalNote = {
   id: string
@@ -16,215 +21,151 @@ type JournalNote = {
   created_at: string
 }
 
-export default function JournalPage() {
-  const router = useRouter()
+function JournalInner() {
+  const { user } = useSession()
   const [ready, setReady] = useState(false)
   const [notes, setNotes] = useState<JournalNote[]>([])
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [userId, setUserId] = useState<string | null>(null)
-
-  // New entry form state
-  const [showNewForm, setShowNewForm] = useState(false)
-  const [newNoteText, setNewNoteText] = useState('')
+  const [question, setQuestion] = useState(GENERIC_QUESTION)
+  const [showNew, setShowNew] = useState(false)
+  const [newText, setNewText] = useState('')
   const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editText, setEditText] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [checkinCount, setCheckinCount] = useState<number | null>(null)
+  const { month, day } = getTodayET()
 
   useEffect(() => {
-    async function init() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-
-      setUserId(user.id)
-
-      const { data } = await supabase
-        .from('devotion_notes')
-        .select('id, month, day, note, selected_text, created_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-
-      setNotes(data ?? [])
+    if (user === undefined) return
+    if (user === null) { window.location.href = '/login'; return }
+    const userId = user.id
+    async function load() {
+      const [notesRes, devRes] = await Promise.all([
+        supabase.from('devotion_notes').select('id, month, day, note, selected_text, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
+        supabase.from('devotions').select('reflection_question').eq('month', month).eq('day', day).maybeSingle(),
+      ])
+      setNotes((notesRes.data ?? []) as JournalNote[])
+      if (devRes.data?.reflection_question) setQuestion(devRes.data.reflection_question)
+      try {
+        const { count } = await supabase.from('check_ins').select('*', { count: 'exact', head: true }).eq('user_id', userId)
+        setCheckinCount(count ?? 0)
+      } catch {}
       setReady(true)
     }
+    load()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
 
-    init()
-  }, [router])
-
-  async function handleNewSave() {
-    if (!newNoteText.trim() || !userId) return
+  async function saveNew() {
+    if (!user || !newText.trim() || saving) return
     setSaving(true)
-
-    const now = new Date()
-    const month = now.getMonth() + 1
-    const day = now.getDate()
-
-    const { data, error } = await supabase
+    // Entries are tagged with the book's day (ET) so they line up with the devotion they belong to.
+    const { data } = await supabase
       .from('devotion_notes')
-      .insert({ user_id: userId, month, day, note: newNoteText.trim(), selected_text: null })
+      .insert({ user_id: user.id, month, day, note: newText.trim(), selected_text: question })
       .select('id, month, day, note, selected_text, created_at')
       .single()
-
-    if (!error && data) {
-      setNotes((prev) => [data, ...prev])
-    }
-
-    setNewNoteText('')
-    setShowNewForm(false)
+    if (data) setNotes((prev) => [data as JournalNote, ...prev])
+    setNewText('')
+    setShowNew(false)
     setSaving(false)
   }
 
-  function handleNewCancel() {
-    setNewNoteText('')
-    setShowNewForm(false)
+  async function saveEdit(id: string) {
+    if (!editText.trim()) return
+    await supabase.from('devotion_notes').update({ note: editText.trim() }).eq('id', id)
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, note: editText.trim() } : n)))
+    setEditingId(null)
   }
 
-  async function handleDelete(id: string) {
-    if (!window.confirm('Delete this note?')) return
-    setDeletingId(id)
+  async function remove(id: string) {
     await supabase.from('devotion_notes').delete().eq('id', id)
     setNotes((prev) => prev.filter((n) => n.id !== id))
-    setDeletingId(null)
+    setConfirmDeleteId(null)
   }
 
   if (!ready) {
-    return (
-      <div className="space-y-6">
-        <h1 className="font-display text-5xl font-bold text-brand-blue text-shadow-hero text-center">Journal</h1>
-        <div className="h-11 w-full rounded-2xl bg-steel/10 animate-pulse" />
-        <ul className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <li
-              key={i}
-              className="rounded-2xl border border-steel/15 bg-white p-5 shadow-sm space-y-3 animate-pulse"
-            >
-              <div className="flex items-center justify-between">
-                <div className="h-3 w-24 bg-steel/15 rounded" />
-                <div className="h-3 w-20 bg-steel/15 rounded" />
-              </div>
-              <div className="space-y-2">
-                <div className="h-3 w-full bg-steel/15 rounded" />
-                <div className="h-3 w-5/6 bg-steel/15 rounded" />
-                <div className="h-3 w-2/3 bg-steel/15 rounded" />
-              </div>
-              <div className="flex items-center gap-3 pt-1">
-                <div className="h-3 w-24 bg-steel/15 rounded" />
-                <div className="ml-auto h-3 w-12 bg-steel/15 rounded" />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    )
+    return <div className="pt-1 space-y-3 animate-pulse"><div className="h-7 w-32 rounded bg-card" /><div className="h-12 rounded-2xl bg-card" />{[0, 1, 2].map((i) => <div key={i} className="h-28 rounded-2xl bg-card" />)}</div>
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="font-display text-5xl font-bold text-brand-blue text-shadow-hero text-center">Journal</h1>
+    <div className="pt-1 space-y-3">
+      <div className="flex items-end justify-between pb-1">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="font-display text-[26px] font-semibold leading-[1.2] text-ink">Journal</h1>
+          <p className="text-[13px] text-muted">Private. Only you can see this.</p>
+        </div>
+        <button onClick={() => setShowNew(true)} aria-label="New entry" className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-steel text-white"><PlusIcon /></button>
+      </div>
 
-      {!showNewForm && (
-        <button
-          onClick={() => setShowNewForm(true)}
-          className="w-full flex items-center justify-center gap-2 rounded-2xl bg-steel px-4 py-3 text-sm font-medium text-white hover:bg-steel/90 transition-colors shadow-sm"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          New Entry
-        </button>
-      )}
-
-      {/* Inline new entry form */}
-      {showNewForm && (
+      {/* New entry seeded with today's question */}
+      {showNew && (
         <AnimatedCard>
-          <div className="rounded-2xl border border-steel/20 bg-white p-5 shadow-sm space-y-3">
-            <p className="text-xs uppercase tracking-widest text-steel">New Journal Entry</p>
-            <textarea
-              autoFocus
-              value={newNoteText}
-              onChange={(e) => setNewNoteText(e.target.value)}
-              placeholder="Write your reflection…"
-              rows={5}
-              className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-sm text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30 resize-none"
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={handleNewSave}
-                disabled={saving || !newNoteText.trim()}
-                className="flex-1 rounded-lg bg-steel px-4 py-2 text-sm font-medium text-white hover:bg-steel/90 transition-colors disabled:opacity-60"
-              >
-                {saving ? 'Saving…' : 'Save Entry'}
-              </button>
-              <button
-                onClick={handleNewCancel}
-                className="rounded-lg border border-steel/20 bg-white px-4 py-2 text-sm font-medium text-charcoal hover:bg-canvas transition-colors"
-              >
-                Cancel
-              </button>
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card px-4 py-4">
+            <span className="eyebrow text-accent">Today&apos;s question</span>
+            <p className="font-display text-[16px] leading-[1.5] text-ink">{question}</p>
+            <SafetyAwareTextarea value={newText} onChange={setNewText} rows={5} autoFocus placeholder="Write a few honest lines…" />
+            <div className="flex gap-2.5">
+              <button onClick={saveNew} disabled={saving || !newText.trim()} className="h-11 flex-1 rounded-xl bg-steel text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save entry'}</button>
+              <button onClick={() => { setShowNew(false); setNewText('') }} className="h-11 rounded-xl border border-line-strong px-4 text-sm font-semibold text-ink">Cancel</button>
             </div>
           </div>
         </AnimatedCard>
       )}
 
-      {notes.length === 0 && !showNewForm ? (
+      {/* Shortcuts */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <Link href="/checkin/history" className="flex items-center gap-2.5 rounded-2xl border border-line bg-card px-3.5 py-3 text-ink">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gold/15 text-gold"><HeartIcon size={16} /></span>
+          <span className="flex flex-col"><span className="text-[13px] font-semibold">Check-ins</span><span className="text-[11px] text-muted">{checkinCount === null ? 'Evening history' : `${checkinCount} so far`}</span></span>
+        </Link>
+        <Link href="/bookmarks" className="flex items-center gap-2.5 rounded-2xl border border-line bg-card px-3.5 py-3 text-ink">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent"><BookmarkIcon size={16} /></span>
+          <span className="flex flex-col"><span className="text-[13px] font-semibold">Bookmarks</span><span className="text-[11px] text-muted">Saved devotions</span></span>
+        </Link>
+      </div>
+
+      {notes.length === 0 && !showNew ? (
         <AnimatedCard>
-          <div className="rounded-2xl border border-steel/20 bg-white px-8 py-12 text-center shadow-sm space-y-4">
-            <h2 className="text-xl font-semibold text-charcoal">Welcome to Your Journal</h2>
-            <p className="text-sm text-charcoal/80 leading-relaxed">
-              This is your private space — a place to capture what stirs in you as you read. Your thoughts, prayers, and reflections belong only to you and are never visible to anyone else.
-            </p>
-            <p className="text-sm text-muted leading-relaxed">
-              Tap <span className="font-medium text-steel">New Entry</span> above to write, or open any devotion and tap <span className="font-medium text-steel">+ Add a Private Journal Entry</span> at the bottom of the page.
-            </p>
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card px-6 py-10 text-center">
+            <h2 className="font-display text-xl font-semibold text-ink">A place for what stirs</h2>
+            <p className="text-sm leading-relaxed text-muted">Highlight a line while reading, answer the day&apos;s question after it, or tap + to write anything. Nothing here is visible to anyone else.</p>
           </div>
         </AnimatedCard>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-2.5">
           {notes.map((n, index) => (
             <li key={n.id}>
-              <AnimatedCard delay={index * 0.06}>
-                <div className="rounded-2xl border border-steel/15 bg-white p-5 shadow-sm space-y-3">
-                  {/* Meta row */}
+              <AnimatedCard delay={Math.min(index, 8) * 0.05}>
+                <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card px-4 py-4">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs uppercase tracking-widest text-steel">
-                      {MONTHS[n.month - 1]} {n.day}
-                    </p>
-                    <p className="text-[11px] text-muted">
-                      {new Date(n.created_at).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </p>
+                    <Link href={`/devotion/${n.month}/${n.day}`} className="flex items-center gap-1 eyebrow text-accent">{MONTHS[n.month - 1]} {n.day}<ChevronRightIcon size={12} /></Link>
+                    <span className="text-[11px] text-muted">{new Date(n.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                   </div>
-
-                  {/* Highlight */}
                   {n.selected_text && (
-                    <p className="text-xs text-muted italic border-l-2 border-steel/30 pl-3 leading-relaxed">
-                      {n.selected_text}
-                    </p>
+                    <p className={`border-l-2 border-line-strong pl-3 text-[13px] leading-relaxed text-muted ${n.note ? 'italic' : 'font-display text-[15px] text-ink'}`}>{n.selected_text}</p>
                   )}
-
-                  {/* Note text */}
-                  {n.note && (
-                    <p className="text-sm text-charcoal leading-relaxed">{n.note}</p>
+                  {editingId === n.id ? (
+                    <div className="space-y-2">
+                      <SafetyAwareTextarea value={editText} onChange={setEditText} rows={4} autoFocus />
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => setEditingId(null)} className="h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink">Cancel</button>
+                        <button onClick={() => saveEdit(n.id)} className="h-9 rounded-lg bg-steel px-3 text-xs font-semibold text-white">Save</button>
+                      </div>
+                    </div>
+                  ) : (
+                    n.note && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{n.note}</p>
                   )}
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-3 pt-1">
-                    <Link
-                      href={`/devotion/${n.month}/${n.day}`}
-                      className="text-xs text-steel hover:underline"
-                    >
-                      Open devotion →
-                    </Link>
-                    <button
-                      onClick={() => handleDelete(n.id)}
-                      disabled={deletingId === n.id}
-                      className="ml-auto text-xs text-muted hover:text-red-500 transition-colors disabled:opacity-50"
-                    >
-                      {deletingId === n.id ? 'Deleting…' : 'Delete'}
-                    </button>
-                  </div>
+                  {editingId !== n.id && (
+                    <div className="flex items-center gap-3 pt-0.5 text-xs">
+                      {n.note && <button onClick={() => { setEditingId(n.id); setEditText(n.note ?? '') }} className="font-semibold text-link">Edit</button>}
+                      {confirmDeleteId === n.id ? (
+                        <span className="ml-auto flex items-center gap-2"><span className="text-muted">Delete?</span><button onClick={() => remove(n.id)} className="font-semibold text-[#B3382C]">Yes</button><button onClick={() => setConfirmDeleteId(null)} className="text-muted">No</button></span>
+                      ) : (
+                        <button onClick={() => setConfirmDeleteId(n.id)} className="ml-auto text-muted">Delete</button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </AnimatedCard>
             </li>
@@ -232,5 +173,13 @@ export default function JournalPage() {
         </ul>
       )}
     </div>
+  )
+}
+
+export default function JournalPage() {
+  return (
+    <PinGate>
+      <JournalInner />
+    </PinGate>
   )
 }

@@ -24,7 +24,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) router.push('/dashboard')
+      if (user) window.location.href = '/today'
     })
   }, [router])
 
@@ -39,7 +39,7 @@ export default function LoginPage() {
       setError(friendlyError(error.message))
       setLoading(false)
     } else {
-      window.location.href = '/dashboard'
+      window.location.href = '/today'
     }
   }
 

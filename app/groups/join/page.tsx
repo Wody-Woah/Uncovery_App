@@ -46,8 +46,8 @@ export default function JoinGroupPage() {
   return (
     <div className="space-y-4">
       <div className="text-center space-y-1">
-        <h1 className="font-display text-5xl font-bold text-brand-blue text-shadow-hero">Join a Group</h1>
-        <p className="text-sm text-white/80 text-shadow-hero">
+        <h1 className="font-display text-[26px] font-semibold text-ink">Join a Group</h1>
+        <p className="text-sm text-muted">
           Read together and share daily reflections with your community.
         </p>
       </div>
@@ -55,7 +55,7 @@ export default function JoinGroupPage() {
       <AnimatedCard>
       <form
         onSubmit={handleJoin}
-        className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-5"
+        className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-5"
       >
         <div>
           <label className="block text-xs uppercase tracking-widest text-steel mb-2">
@@ -67,7 +67,7 @@ export default function JoinGroupPage() {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="e.g. XK94TZ"
             maxLength={8}
-            className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30 uppercase tracking-widest font-mono text-lg"
+            className="w-full rounded-lg border border-line bg-ground px-3 py-2.5 text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30 uppercase tracking-widest font-mono text-lg"
           />
         </div>
 
@@ -85,7 +85,7 @@ export default function JoinGroupPage() {
 
       <Link
         href="/groups"
-        className="block w-full rounded-xl border border-white/20 bg-white/15 px-4 py-3 text-center text-sm font-medium text-white hover:bg-white/25 transition-colors backdrop-blur-sm"
+        className="block w-full rounded-xl border border-line-strong bg-card px-4 py-3 text-center text-sm font-medium text-ink hover:bg-ground transition-colors"
       >
         ← Back to Groups
       </Link>

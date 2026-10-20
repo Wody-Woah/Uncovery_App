@@ -1,5 +1,9 @@
 import type { Config } from 'tailwindcss'
 
+// Every color is backed by a CSS variable holding an RGB triplet (see app/globals.css),
+// so `bg-steel/20` style opacity modifiers keep working and the theme can flip at runtime.
+const v = (name: string) => `rgb(var(--c-${name}) / <alpha-value>)`
+
 const config: Config = {
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
@@ -8,15 +12,30 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: '#FAF8F5',    // warm off-white background
-        charcoal: '#333333',  // primary text
-        steel: '#5F7F96',     // muted steel-blue accent
-        muted: '#8B8B8B',     // soft gray for references/dates
-        sunrise: '#D4755A',   // warm sunrise orange (use sparingly)
+        // Existing names, now theme-aware
+        canvas: v('paper'),     // reading paper / input backgrounds
+        charcoal: v('ink'),     // primary text
+        steel: v('steel'),      // buttons, links, labels
+        muted: v('muted'),      // secondary text
+        sunrise: v('sunrise'),  // warm accent, destructive
+        // New names from the design boards
+        ground: v('ground'),    // page background
+        paper: v('paper'),      // reading paper
+        card: v('card'),        // card surface
+        nav: v('nav'),          // tab bar / top bar surface
+        ink: v('ink'),
+        navy: v('navy'),
+        gold: v('gold'),
+        accent: v('accent'),    // steel in light, gold in dark (active tab, eyebrows)
+        link: v('link'),        // steel in light, pale steel in dark
+      },
+      borderColor: {
+        line: 'var(--c-line)',
       },
       fontFamily: {
-        serif: ['Georgia', 'Cambria', '"Times New Roman"', 'serif'],
+        serif: ['var(--font-lora)', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'],
         display: ['var(--font-lora)', 'Georgia', 'serif'],
+        sans: ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
       },
       maxWidth: {
         reading: '700px',

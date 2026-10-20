@@ -21,7 +21,7 @@ export default function BookPage() {
     return (
       <div className="space-y-6 pt-12">
         <div className="h-14 w-48 rounded bg-white/20 animate-pulse mx-auto" />
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-6 animate-pulse">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-6 animate-pulse">
           <div className="w-full max-w-xs mx-auto h-48 rounded-xl bg-steel/10" />
           <div className="h-12 w-full rounded-xl bg-steel/10" />
         </div>
@@ -31,9 +31,9 @@ export default function BookPage() {
 
   return (
     <div className="space-y-6 pt-12">
-      <h1 className="font-display text-6xl font-bold text-brand-blue text-shadow-hero text-center">Get the Book</h1>
+      <h1 className="font-display text-[26px] font-semibold text-ink">Get the Book</h1>
       <AnimatedCard>
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-6 text-center">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-6 text-center">
           <p className="text-xs uppercase tracking-widest text-steel">The Uncovery Devotional</p>
 
           <div className="w-full max-w-xs md:max-w-full mx-auto">

@@ -68,12 +68,12 @@ export default function BookmarksPage() {
   if (!ready) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-5xl font-bold text-brand-blue text-shadow-hero text-center">Bookmarks</h1>
+        <h1 className="font-display text-[26px] font-semibold text-ink">Bookmarks</h1>
         <ul className="space-y-3">
           {[0, 1, 2].map((i) => (
             <li
               key={i}
-              className="rounded-2xl border border-steel/15 bg-white p-5 shadow-sm flex items-center justify-between gap-4 animate-pulse"
+              className="rounded-2xl border border-line bg-card p-5 shadow-sm flex items-center justify-between gap-4 animate-pulse"
             >
               <div className="min-w-0 flex-1 space-y-2.5">
                 <div className="h-3 w-24 bg-steel/15 rounded" />
@@ -90,11 +90,11 @@ export default function BookmarksPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-5xl font-bold text-brand-blue text-shadow-hero text-center">Bookmarks</h1>
+      <h1 className="font-display text-[26px] font-semibold text-ink">Bookmarks</h1>
 
       {bookmarks.length === 0 ? (
         <AnimatedCard>
-          <div className="rounded-2xl border border-steel/20 bg-white p-8 text-center shadow-sm space-y-3">
+          <div className="rounded-2xl border border-line bg-card p-8 text-center shadow-sm space-y-3">
             <div className="flex justify-center">
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-steel/10">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-steel">
@@ -103,7 +103,7 @@ export default function BookmarksPage() {
               </div>
             </div>
             <div>
-              <p className="text-charcoal font-semibold text-base">Save what speaks to you</p>
+              <p className="text-ink font-semibold text-base">Save what speaks to you</p>
               <p className="text-muted text-sm mt-1 leading-relaxed">
                 When something in a devotion stays with you, tap the bookmark icon while reading to keep it here.
               </p>
@@ -115,17 +115,17 @@ export default function BookmarksPage() {
           {bookmarks.map((b, index) => (
             <li key={`${b.month}-${b.day}`}>
               <AnimatedCard delay={index * 0.06}>
-                <div className="rounded-2xl border border-steel/15 bg-white p-5 shadow-sm flex items-center justify-between gap-4">
+                <div className="rounded-2xl border border-line bg-card p-5 shadow-sm flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-xs uppercase tracking-widest text-steel mb-1">
                       {MONTHS[b.month - 1]} {b.day}
                     </p>
-                    <p className="text-base font-semibold text-charcoal truncate">{b.title}</p>
+                    <p className="text-base font-semibold text-ink truncate">{b.title}</p>
                     <p className="text-sm text-muted mt-0.5 truncate">{b.verse_reference}</p>
                   </div>
                   <Link
                     href={`/devotion/${b.month}/${b.day}`}
-                    className="shrink-0 rounded-lg border border-steel/20 px-3 py-1.5 text-sm font-medium text-steel hover:bg-canvas transition-colors"
+                    className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-steel hover:bg-ground transition-colors"
                   >
                     Open
                   </Link>

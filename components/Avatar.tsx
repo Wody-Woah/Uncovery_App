@@ -1,9 +1,10 @@
 import Image from 'next/image'
 
 const sizes = {
+  xs: 26,
   sm: 32,
   md: 40,
-  lg: 56,
+  lg: 52,
   xl: 96,
 }
 
@@ -11,9 +12,10 @@ interface AvatarProps {
   avatarUrl?: string | null
   displayName?: string | null
   size?: keyof typeof sizes
+  className?: string
 }
 
-export default function Avatar({ avatarUrl, displayName, size = 'md' }: AvatarProps) {
+export default function Avatar({ avatarUrl, displayName, size = 'md', className = '' }: AvatarProps) {
   const px = sizes[size]
 
   const initials = (displayName ?? '')
@@ -25,7 +27,7 @@ export default function Avatar({ avatarUrl, displayName, size = 'md' }: AvatarPr
 
   return (
     <div
-      className="rounded-full overflow-hidden bg-steel flex items-center justify-center shrink-0"
+      className={`rounded-full overflow-hidden bg-steel flex items-center justify-center shrink-0 ${className}`}
       style={{ width: px, height: px }}
     >
       {avatarUrl ? (
@@ -39,7 +41,7 @@ export default function Avatar({ avatarUrl, displayName, size = 'md' }: AvatarPr
       ) : (
         <span
           className="font-semibold text-white leading-none"
-          style={{ fontSize: px * 0.35 }}
+          style={{ fontSize: Math.max(10, px * 0.35) }}
         >
           {initials}
         </span>

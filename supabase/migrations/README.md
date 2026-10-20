@@ -1,0 +1,18 @@
+# Supabase migrations
+
+These files were written on the `one-app-redesign` branch and have **not** been run against the
+live project. Run them in order in the Supabase SQL editor (or with `supabase db push` if the
+CLI is linked). Every statement is idempotent (`if not exists` / `or replace`), so re-running
+a file is safe.
+
+| Order | File | What it adds |
+|---|---|---|
+| 1 | `0001_phase1_theme_profiles_flags.sql` | `profiles`: theme_mode, intent, daily_spend, streak_freezes, grace_days_used, grace_awarded_on, reminder_hour, evening_checkin_hour, missed_day_nudge, timezone. `devotions.reflection_question`. `user_flags`: has_seen_onboarding, shown_streak_milestones, shown_clean_milestones, read_update_ids, notif_prompt_seen. New table `profile_partners`. RPC `get_groups_read_today(uuid[])`. |
+| 2 | `0002_phase2_groups_compliance.sql` | `blocked_users` + RLS and message hiding, `blocked_terms` + insert trigger on `group_messages`, system messages (`group_messages.is_system`), `delete_my_account()`, `post_daily_question()`. |
+| 3 | `0003_phase3_recovery.sql` | `support_verses` (seeded), `partner_alerts`, `check_ins`, `milestone_quotes` (seeded). |
+
+After running them:
+
+- Review the seed rows in `support_verses`, `milestone_quotes` and `blocked_terms`; they are starting points, not final copy.
+- Fill `devotions.reflection_question` for each day when you have them (the app falls back to a generic question).
+- `handle_new_user` is untouched; new columns all have defaults.

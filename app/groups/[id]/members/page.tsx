@@ -134,11 +134,11 @@ export default function MembersPage() {
     return (
       <div className="space-y-6">
         <div className="h-7 w-32 rounded bg-white/20 animate-pulse" />
-        <div className="rounded-2xl border border-steel/15 bg-white shadow-sm overflow-hidden animate-pulse">
-          <div className="px-5 py-3 border-b border-steel/10">
+        <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden animate-pulse">
+          <div className="px-5 py-3 border-b border-line">
             <div className="h-3 w-20 rounded bg-steel/10" />
           </div>
-          <div className="divide-y divide-steel/10">
+          <div className="divide-y divide-line">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3 px-5 py-3.5">
                 <div className="h-8 w-8 rounded-full bg-steel/10 shrink-0" />
@@ -168,11 +168,11 @@ export default function MembersPage() {
           onClick={() => setConfirmAction(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-steel/20 bg-white p-6 shadow-lg space-y-4"
+            className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-lg space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h2 className="text-base font-semibold text-charcoal">
+              <h2 className="text-base font-semibold text-ink">
                 {confirmAction.type === 'ban' ? 'Ban' : 'Remove'} {confirmAction.member.display_name}?
               </h2>
               <p className="text-sm text-muted mt-1">
@@ -191,7 +191,7 @@ export default function MembersPage() {
               </button>
               <button
                 onClick={() => setConfirmAction(null)}
-                className="text-sm text-muted hover:text-charcoal transition-colors"
+                className="text-sm text-muted hover:text-ink transition-colors"
               >
                 Cancel
               </button>
@@ -207,11 +207,11 @@ export default function MembersPage() {
           onClick={() => setShowDeleteModal(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-steel/20 bg-white p-6 shadow-lg space-y-4"
+            className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-lg space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h2 className="text-base font-semibold text-charcoal">Delete &quot;{group?.name}&quot;?</h2>
+              <h2 className="text-base font-semibold text-ink">Delete &quot;{group?.name}&quot;?</h2>
               <p className="text-sm text-muted mt-1">
                 This will permanently delete the group, all messages, and remove all members. This cannot be undone.
               </p>
@@ -226,7 +226,7 @@ export default function MembersPage() {
               </button>
               <button
                 onClick={() => setShowDeleteModal(false)}
-                className="text-sm text-muted hover:text-charcoal transition-colors"
+                className="text-sm text-muted hover:text-ink transition-colors"
               >
                 Cancel
               </button>
@@ -237,28 +237,28 @@ export default function MembersPage() {
       <div>
         <Link
           href={`/groups/${id}`}
-          className="rounded-lg bg-white/15 border border-white/20 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors whitespace-nowrap backdrop-blur-sm"
+          className="rounded-lg border border-line-strong bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-ground transition-colors whitespace-nowrap"
         >
           ← {group?.name}
         </Link>
-        <h1 className="text-xl font-semibold text-brand-blue text-shadow-hero mt-1">Members</h1>
+        <h1 className="font-display text-[26px] font-semibold text-ink mt-1">Members</h1>
       </div>
 
       {/* Member list */}
       <AnimatedCard>
-        <div className="rounded-2xl border border-steel/15 bg-white shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-steel/10">
+        <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden">
+          <div className="px-5 py-3 border-b border-line">
             <p className="text-xs uppercase tracking-widest text-steel">
               {members.length} {members.length === 1 ? 'Member' : 'Members'}
             </p>
           </div>
-          <div className="divide-y divide-steel/10">
+          <div className="divide-y divide-line">
             {members.map((m) => (
               <div key={m.user_id} className="flex items-center justify-between gap-3 px-5 py-3.5">
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar avatarUrl={m.avatar_url} displayName={m.display_name} size="sm" />
                   <div className="min-w-0">
-                    <p className="text-sm text-charcoal">
+                    <p className="text-sm text-ink">
                       {m.display_name}
                       {m.user_id === userId && <span className="text-muted"> (you)</span>}
                     </p>
@@ -273,13 +273,13 @@ export default function MembersPage() {
                     <>
                       <button
                         onClick={() => setConfirmAction({ type: 'remove', member: m })}
-                        className="text-xs text-muted hover:text-charcoal transition-colors px-2 py-1 rounded-lg hover:bg-canvas"
+                        className="text-xs text-muted hover:text-ink transition-colors px-2 py-1 rounded-lg hover:bg-ground"
                       >
                         Remove
                       </button>
                       <button
                         onClick={() => setConfirmAction({ type: 'ban', member: m })}
-                        className="text-xs text-sunrise hover:text-sunrise/80 transition-colors px-2 py-1 rounded-lg hover:bg-canvas"
+                        className="text-xs text-sunrise hover:text-sunrise/80 transition-colors px-2 py-1 rounded-lg hover:bg-ground"
                       >
                         Ban
                       </button>
@@ -297,7 +297,7 @@ export default function MembersPage() {
         <button
           onClick={handleLeave}
           disabled={leaving}
-          className="w-full rounded-xl border border-steel/20 bg-white px-4 py-3 text-sm font-medium text-charcoal hover:bg-canvas transition-colors disabled:opacity-50"
+          className="w-full rounded-xl border border-line bg-card px-4 py-3 text-sm font-medium text-ink hover:bg-ground transition-colors disabled:opacity-50"
         >
           {leaving ? 'Leaving…' : 'Leave Group'}
         </button>

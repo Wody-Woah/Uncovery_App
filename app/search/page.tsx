@@ -68,7 +68,7 @@ function SearchPageInner() {
       <div className="space-y-6">
         <div className="h-14 w-48 rounded bg-white/20 animate-pulse mx-auto" />
         <div className="h-12 w-full rounded-xl bg-white/20 animate-pulse" />
-        <div className="rounded-2xl border border-steel/15 bg-white p-8 shadow-sm space-y-5 animate-pulse">
+        <div className="rounded-2xl border border-line bg-card p-8 shadow-sm space-y-5 animate-pulse">
           <div className="flex flex-col items-center gap-3">
             <div className="h-11 w-11 rounded-full bg-steel/10" />
             <div className="h-4 w-48 rounded bg-steel/10" />
@@ -88,7 +88,7 @@ function SearchPageInner() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-5xl font-bold text-brand-blue text-shadow-hero text-center">Search</h1>
+      <h1 className="font-display text-[26px] font-semibold text-ink">Search</h1>
 
       <input
         type="search"
@@ -96,12 +96,12 @@ function SearchPageInner() {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Start typing to search…"
         autoFocus
-        className="w-full rounded-xl border border-steel/20 bg-white px-4 py-3 text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30 shadow-sm"
+        className="w-full rounded-xl border border-line bg-card px-4 py-3 text-ink placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30 shadow-sm"
       />
 
       {query.length < 2 ? (
         <AnimatedCard>
-          <div className="rounded-2xl border border-steel/15 bg-white p-8 shadow-sm space-y-5">
+          <div className="rounded-2xl border border-line bg-card p-8 shadow-sm space-y-5">
             <div className="flex flex-col items-center text-center space-y-2">
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-steel/10">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-steel">
@@ -109,7 +109,7 @@ function SearchPageInner() {
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
               </div>
-              <p className="text-sm font-medium text-charcoal">Search across all devotions</p>
+              <p className="text-sm font-medium text-ink">Search across all devotions</p>
               <p className="text-xs text-muted leading-relaxed">
                 Find devotions by keyword, topic, or verse reference.
               </p>
@@ -121,7 +121,7 @@ function SearchPageInner() {
                   <button
                     key={s}
                     onClick={() => setQuery(s)}
-                    className="rounded-full border border-steel/20 bg-canvas px-3 py-1.5 text-sm text-charcoal hover:bg-steel/10 hover:border-steel/30 transition-colors capitalize"
+                    className="rounded-full border border-line bg-ground px-3 py-1.5 text-sm text-ink hover:bg-steel/10 hover:border-steel/30 transition-colors capitalize"
                   >
                     {s}
                   </button>
@@ -133,7 +133,7 @@ function SearchPageInner() {
       ) : searching ? (
         <ul className="space-y-3">
           {[0, 1, 2].map((i) => (
-            <li key={i} className="rounded-2xl border border-steel/15 bg-white p-5 shadow-sm flex items-start justify-between gap-4 animate-pulse">
+            <li key={i} className="rounded-2xl border border-line bg-card p-5 shadow-sm flex items-start justify-between gap-4 animate-pulse">
               <div className="min-w-0 space-y-2 flex-1">
                 <div className="h-3 w-16 rounded bg-steel/10" />
                 <div className="h-4 w-3/5 rounded bg-steel/10" />
@@ -146,8 +146,8 @@ function SearchPageInner() {
         </ul>
       ) : results.length === 0 ? (
         <AnimatedCard>
-          <div className="rounded-2xl border border-steel/15 bg-white p-8 text-center shadow-sm space-y-2">
-            <p className="text-charcoal font-medium text-sm">No results for &ldquo;{query}&rdquo;</p>
+          <div className="rounded-2xl border border-line bg-card p-8 text-center shadow-sm space-y-2">
+            <p className="text-ink font-medium text-sm">No results for &ldquo;{query}&rdquo;</p>
             <p className="text-muted text-xs leading-relaxed">Try a different keyword or topic, or <Link href="/browse" className="text-steel hover:underline">browse all devotions</Link>.</p>
           </div>
         </AnimatedCard>
@@ -156,20 +156,20 @@ function SearchPageInner() {
           {results.map((r, index) => (
             <li key={`${r.month}-${r.day}`}>
               <AnimatedCard delay={index * 0.05}>
-                <div className="rounded-2xl border border-steel/15 bg-white p-5 shadow-sm flex items-start justify-between gap-4">
+                <div className="rounded-2xl border border-line bg-card p-5 shadow-sm flex items-start justify-between gap-4">
                   <div className="min-w-0 space-y-1">
                     <p className="text-xs uppercase tracking-widest text-steel">
                       {MONTHS[r.month - 1]} {r.day}
                     </p>
-                    <p className="text-base font-semibold text-charcoal">{r.title}</p>
+                    <p className="text-base font-semibold text-ink">{r.title}</p>
                     <p className="text-sm text-muted">{r.verse_reference}</p>
-                    <p className="text-sm text-charcoal/70 leading-relaxed">
+                    <p className="text-sm text-ink/70 leading-relaxed">
                       {snippet(r.body)}
                     </p>
                   </div>
                   <Link
                     href={`/devotion/${r.month}/${r.day}`}
-                    className="shrink-0 rounded-lg border border-steel/20 px-3 py-1.5 text-sm font-medium text-steel hover:bg-canvas transition-colors"
+                    className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-steel hover:bg-ground transition-colors"
                   >
                     Open
                   </Link>

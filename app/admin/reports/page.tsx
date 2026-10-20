@@ -174,7 +174,7 @@ export default function AdminReportsPage() {
       <div className="space-y-6">
         <div className="h-8 w-32 rounded bg-white/20 animate-pulse" />
         {[0, 1, 2].map((i) => (
-          <div key={i} className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-3 animate-pulse">
+          <div key={i} className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-3 animate-pulse">
             <div className="h-4 w-1/3 rounded bg-steel/10" />
             <div className="h-3 w-2/3 rounded bg-steel/10" />
             <div className="h-3 w-1/2 rounded bg-steel/10" />
@@ -187,7 +187,7 @@ export default function AdminReportsPage() {
   if (!authorized) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <p className="text-white font-semibold text-shadow-hero">Not authorized.</p>
+        <p className="text-white font-semibold ">Not authorized.</p>
       </div>
     )
   }
@@ -196,8 +196,8 @@ export default function AdminReportsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <Link href="/admin" className="text-xs text-brand-blue text-shadow-hero hover:underline">← Admin</Link>
-          <h1 className="text-2xl font-semibold text-white text-shadow-hero mt-0.5">Reports</h1>
+          <Link href="/admin" className="text-xs text-link hover:underline">← Admin</Link>
+          <h1 className="text-2xl font-semibold text-ink mt-0.5">Reports</h1>
         </div>
         <div className="flex gap-2">
           {(['pending', 'resolved'] as const).map((f) => (
@@ -205,7 +205,7 @@ export default function AdminReportsPage() {
               key={f}
               onClick={() => handleFilterChange(f)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors capitalize ${
-                filter === f ? 'bg-white text-charcoal' : 'bg-white/20 text-white hover:bg-white/30'
+                filter === f ? 'bg-card text-ink' : 'bg-white/20 text-white hover:bg-white/30'
               }`}
             >
               {f}
@@ -222,7 +222,7 @@ export default function AdminReportsPage() {
       {fetching ? (
         <div className="space-y-4">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-3 animate-pulse">
+            <div key={i} className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-3 animate-pulse">
               <div className="h-4 w-1/3 rounded bg-steel/10" />
               <div className="h-3 w-2/3 rounded bg-steel/10" />
               <div className="h-3 w-1/2 rounded bg-steel/10" />
@@ -231,7 +231,7 @@ export default function AdminReportsPage() {
         </div>
       ) : reports.length === 0 ? (
         <AnimatedCard>
-          <div className="rounded-2xl border border-steel/15 bg-white p-8 text-center">
+          <div className="rounded-2xl border border-line bg-card p-8 text-center">
             <p className="text-sm text-muted">No {filter} reports.</p>
           </div>
         </AnimatedCard>
@@ -240,11 +240,11 @@ export default function AdminReportsPage() {
           <div className="space-y-4">
             {reports.map((report, i) => (
               <AnimatedCard key={report.id} delay={i * 0.05}>
-                <div className="rounded-2xl border border-steel/15 bg-white p-5 shadow-sm space-y-4">
+                <div className="rounded-2xl border border-line bg-card p-5 shadow-sm space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-0.5">
                       <p className="text-xs uppercase tracking-widest text-steel">{report.group_name}</p>
-                      <p className="text-sm font-semibold text-charcoal">
+                      <p className="text-sm font-semibold text-ink">
                         {report.reported_display_name}
                         {isBanned(report) && (
                           <span className="ml-2 text-xs font-normal text-sunrise bg-sunrise/10 rounded-full px-2 py-0.5">Banned</span>
@@ -267,7 +267,7 @@ export default function AdminReportsPage() {
                   )}
 
                   {report.message_content && (
-                    <p className="text-sm text-charcoal/70 bg-canvas rounded-lg px-3 py-2.5 italic line-clamp-4">
+                    <p className="text-sm text-ink/70 bg-ground rounded-lg px-3 py-2.5 italic line-clamp-4">
                       &ldquo;{report.message_content}&rdquo;
                     </p>
                   )}
@@ -278,7 +278,7 @@ export default function AdminReportsPage() {
                         <button
                           onClick={() => handleDismiss(report.id)}
                           disabled={actioning === report.id}
-                          className="rounded-lg border border-steel/20 bg-white px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-canvas transition-colors disabled:opacity-50"
+                          className="rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-ground transition-colors disabled:opacity-50"
                         >
                           Dismiss
                         </button>
@@ -294,7 +294,7 @@ export default function AdminReportsPage() {
                           <button
                             onClick={() => handleUnban(report)}
                             disabled={actioning === report.id}
-                            className="rounded-lg border border-steel/20 bg-white px-3 py-1.5 text-xs font-medium text-steel hover:bg-canvas transition-colors disabled:opacity-50"
+                            className="rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-steel hover:bg-ground transition-colors disabled:opacity-50"
                           >
                             {actioning === report.id ? 'Working…' : 'Unban'}
                           </button>
@@ -305,7 +305,7 @@ export default function AdminReportsPage() {
                       <button
                         onClick={() => handleUnban(report)}
                         disabled={actioning === report.id}
-                        className="rounded-lg border border-steel/20 bg-white px-3 py-1.5 text-xs font-medium text-steel hover:bg-canvas transition-colors disabled:opacity-50"
+                        className="rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-medium text-steel hover:bg-ground transition-colors disabled:opacity-50"
                       >
                         {actioning === report.id ? 'Working…' : 'Unban'}
                       </button>
@@ -321,17 +321,17 @@ export default function AdminReportsPage() {
               <button
                 onClick={() => handlePageChange(page - 1)}
                 disabled={page === 0 || fetching}
-                className="rounded-lg border border-steel/20 bg-white px-4 py-2 text-xs font-medium text-charcoal hover:bg-canvas transition-colors disabled:opacity-40"
+                className="rounded-lg border border-line bg-card px-4 py-2 text-xs font-medium text-ink hover:bg-ground transition-colors disabled:opacity-40"
               >
                 ← Previous
               </button>
-              <p className="text-xs text-white/70 text-shadow-hero">
+              <p className="text-xs text-muted">
                 Page {page + 1} of {totalPages}
               </p>
               <button
                 onClick={() => handlePageChange(page + 1)}
                 disabled={page >= totalPages - 1 || fetching}
-                className="rounded-lg border border-steel/20 bg-white px-4 py-2 text-xs font-medium text-charcoal hover:bg-canvas transition-colors disabled:opacity-40"
+                className="rounded-lg border border-line bg-card px-4 py-2 text-xs font-medium text-ink hover:bg-ground transition-colors disabled:opacity-40"
               >
                 Next →
               </button>

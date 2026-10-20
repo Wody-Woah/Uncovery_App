@@ -22,7 +22,7 @@ function AuthCallbackInner() {
           await supabase
             .from('profiles')
             .upsert({ id: data.user.id, display_name: displayName }, { onConflict: 'id', ignoreDuplicates: true })
-          router.push('/dashboard')
+          window.location.href = '/today'
           return
         }
       }
@@ -34,7 +34,7 @@ function AuthCallbackInner() {
   }, [router, searchParams])
 
   return (
-    <div className="py-20 text-center text-white text-sm text-shadow-hero">
+    <div className="py-20 text-center text-ink text-sm">
       Signing you in…
     </div>
   )
@@ -43,7 +43,7 @@ function AuthCallbackInner() {
 export default function AuthCallbackPage() {
   return (
     <Suspense fallback={
-      <div className="py-20 text-center text-white text-sm text-shadow-hero">
+      <div className="py-20 text-center text-ink text-sm">
         Signing you in…
       </div>
     }>

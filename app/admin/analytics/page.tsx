@@ -85,7 +85,7 @@ export default function AdminAnalyticsPage() {
   if (!authorized) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <p className="text-white font-semibold text-shadow-hero">Not authorized.</p>
+        <p className="text-white font-semibold ">Not authorized.</p>
       </div>
     )
   }
@@ -123,8 +123,8 @@ export default function AdminAnalyticsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <Link href="/admin" className="text-xs text-brand-blue text-shadow-hero hover:underline">← Admin</Link>
-          <h1 className="text-2xl font-semibold text-white text-shadow-hero mt-0.5">Analytics</h1>
+          <Link href="/admin" className="text-xs text-link hover:underline">← Admin</Link>
+          <h1 className="text-2xl font-semibold text-ink mt-0.5">Analytics</h1>
         </div>
         <div className="flex gap-2">
           {RANGES.map(r => (
@@ -133,7 +133,7 @@ export default function AdminAnalyticsPage() {
               onClick={() => handleRangeChange(r)}
               disabled={fetching}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                range === r ? 'bg-white text-charcoal' : 'bg-white/20 text-white hover:bg-white/30'
+                range === r ? 'bg-card text-ink' : 'bg-white/20 text-white hover:bg-white/30'
               }`}
             >
               {r}d
@@ -179,10 +179,10 @@ export default function AdminAnalyticsPage() {
       <div className="grid grid-cols-3 gap-3">
         {stats.map(({ label, value }, i) => (
           <AnimatedCard key={label} delay={i * 0.05}>
-            <div className="rounded-2xl border border-steel/15 bg-white shadow-sm overflow-hidden">
+            <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden">
               <div className="h-1 w-full transition-colors duration-300" style={{ backgroundColor: activeMetric.color }} />
               <div className="p-4 text-center">
-                <p className="text-2xl font-bold text-charcoal">{value.toLocaleString()}</p>
+                <p className="text-2xl font-bold text-ink">{value.toLocaleString()}</p>
                 <p className="text-xs text-muted mt-0.5">{label}</p>
               </div>
             </div>
@@ -196,7 +196,7 @@ export default function AdminAnalyticsPage() {
             key={m.key}
             onClick={() => setMetric(m.key)}
             className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              metric === m.key ? 'bg-white text-charcoal' : 'bg-white/20 text-white hover:bg-white/30'
+              metric === m.key ? 'bg-card text-ink' : 'bg-white/20 text-white hover:bg-white/30'
             }`}
           >
             {m.label}
@@ -205,7 +205,7 @@ export default function AdminAnalyticsPage() {
       </div>
 
       <AnimatedCard>
-        <div className="rounded-2xl border border-steel/15 bg-white shadow-sm overflow-hidden">
+        <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden">
           <div className="h-1 w-full transition-colors duration-300" style={{ backgroundColor: activeMetric.color }} />
           <div className="p-5">
           <p className="text-xs uppercase tracking-widest text-steel mb-4">{activeMetric.label}</p>
@@ -275,13 +275,13 @@ function LoadingSkeleton() {
       <div className="h-8 w-32 rounded bg-white/20 animate-pulse" />
       <div className="grid grid-cols-3 gap-3">
         {[0, 1, 2].map(i => (
-          <div key={i} className="rounded-2xl border border-steel/15 bg-white p-4 animate-pulse">
+          <div key={i} className="rounded-2xl border border-line bg-card p-4 animate-pulse">
             <div className="h-6 w-1/2 mx-auto rounded bg-steel/10 mb-1" />
             <div className="h-3 w-2/3 mx-auto rounded bg-steel/10" />
           </div>
         ))}
       </div>
-      <div className="rounded-2xl border border-steel/15 bg-white p-5 h-64 animate-pulse" />
+      <div className="rounded-2xl border border-line bg-card p-5 h-64 animate-pulse" />
     </div>
   )
 }

@@ -85,14 +85,14 @@ export default function ManageDevotionsPage() {
           <div className="h-9 w-36 rounded-lg bg-white/20 animate-pulse" />
           <div className="h-9 flex-1 rounded-lg bg-white/20 animate-pulse" />
         </div>
-        <div className="rounded-2xl border border-steel/20 bg-white shadow-sm overflow-hidden animate-pulse">
-          <div className="px-5 py-3 border-b border-steel/10 bg-canvas flex gap-4">
+        <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden animate-pulse">
+          <div className="px-5 py-3 border-b border-line bg-ground flex gap-4">
             {[80, 160, 100, 40].map((w, i) => (
               <div key={i} className="h-3 rounded bg-steel/10" style={{ width: w }} />
             ))}
           </div>
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-steel/10 last:border-0">
+            <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-line last:border-0">
               <div className="h-3 w-[80px] rounded bg-steel/10" />
               <div className="h-3 flex-1 rounded bg-steel/10" />
               <div className="h-5 w-[80px] rounded-full bg-steel/10" />
@@ -108,15 +108,15 @@ export default function ManageDevotionsPage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center space-y-2">
-          <p className="text-white font-semibold text-shadow-hero">Not authorized.</p>
-          <p className="text-sm text-white/80 text-shadow-hero">You don&apos;t have admin access.</p>
+          <p className="text-white font-semibold ">Not authorized.</p>
+          <p className="text-sm text-muted">You don&apos;t have admin access.</p>
         </div>
       </div>
     )
   }
 
   const controlClass =
-    'rounded-lg border border-steel/20 bg-canvas px-3 py-2 text-sm text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
+    'rounded-lg border border-line bg-ground px-3 py-2 text-sm text-ink placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
 
   return (
     <div className="space-y-8">
@@ -124,13 +124,13 @@ export default function ManageDevotionsPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Link href="/admin" className="text-sm text-blue-300 hover:underline text-shadow-hero">
+            <Link href="/admin" className="text-sm text-blue-300 hover:underline ">
               Admin
             </Link>
-            <span className="text-sm text-white text-shadow-hero">/</span>
-            <span className="text-sm text-white text-shadow-hero">All Devotions</span>
+            <span className="text-sm text-ink">/</span>
+            <span className="text-sm text-ink">All Devotions</span>
           </div>
-          <h1 className="text-2xl font-semibold text-white text-shadow-hero">All Devotions</h1>
+          <h1 className="text-2xl font-semibold text-ink">All Devotions</h1>
         </div>
         <Link
           href="/admin/devotions/new"
@@ -165,11 +165,11 @@ export default function ManageDevotionsPage() {
 
       {/* Table */}
       <AnimatedCard>
-      <div className="rounded-2xl border border-steel/20 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden">
         {fetching ? (
           <div className="animate-pulse">
             {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-steel/10 last:border-0">
+              <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-line last:border-0">
                 <div className="h-3 w-[80px] rounded bg-steel/10" />
                 <div className="h-3 flex-1 rounded bg-steel/10" />
                 <div className="h-5 w-[80px] rounded-full bg-steel/10" />
@@ -186,7 +186,7 @@ export default function ManageDevotionsPage() {
         ) : (
           <>
             {/* Column headers */}
-            <div className="grid grid-cols-[80px_1fr_100px_48px] gap-4 px-5 py-3 border-b border-steel/10 bg-canvas">
+            <div className="grid grid-cols-[80px_1fr_100px_48px] gap-4 px-5 py-3 border-b border-line bg-ground">
               <span className="text-xs uppercase tracking-widest text-steel">Date</span>
               <span className="text-xs uppercase tracking-widest text-steel">Title</span>
               <span className="text-xs uppercase tracking-widest text-steel">Status</span>
@@ -194,17 +194,17 @@ export default function ManageDevotionsPage() {
             </div>
 
             {/* Rows */}
-            <ul className="divide-y divide-steel/10">
+            <ul className="divide-y divide-line">
               {paginated.map((d) => (
                 <li
                   key={d.id}
-                  className="grid grid-cols-[80px_1fr_100px_48px] gap-4 items-center px-5 py-3.5 hover:bg-canvas/60 transition-colors"
+                  className="grid grid-cols-[80px_1fr_100px_48px] gap-4 items-center px-5 py-3.5 hover:bg-ground/60 transition-colors"
                 >
                   <span className="text-sm text-muted tabular-nums whitespace-nowrap">
                     {MONTHS[d.month - 1].slice(0, 3)} {d.day}
                   </span>
 
-                  <span className="text-sm text-charcoal truncate">{d.title}</span>
+                  <span className="text-sm text-ink truncate">{d.title}</span>
 
                   <span>
                     {d.published ? (
@@ -212,7 +212,7 @@ export default function ManageDevotionsPage() {
                         Published
                       </span>
                     ) : (
-                      <span className="inline-flex items-center rounded-full border border-steel/15 bg-canvas px-2.5 py-0.5 text-xs font-medium text-muted">
+                      <span className="inline-flex items-center rounded-full border border-line bg-ground px-2.5 py-0.5 text-xs font-medium text-muted">
                         Draft
                       </span>
                     )}
@@ -237,7 +237,7 @@ export default function ManageDevotionsPage() {
       {/* Pagination */}
       {!fetching && filtered.length > 0 && (
         <div className="flex items-center justify-between gap-4">
-          <p className="text-xs text-white text-shadow-hero">
+          <p className="text-xs text-ink">
             {rangeStart}–{rangeEnd} of {filtered.length} devotion
             {filtered.length !== 1 ? 's' : ''}
             {filtered.length !== devotions.length && (
@@ -249,17 +249,17 @@ export default function ManageDevotionsPage() {
             <button
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={safePage === 0}
-              className="rounded-lg border border-steel/20 bg-white px-3 py-1.5 text-sm text-charcoal hover:bg-canvas transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm text-ink hover:bg-ground transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
               ←
             </button>
-            <span className="px-3 py-1.5 text-sm text-white tabular-nums text-shadow-hero">
+            <span className="px-3 py-1.5 text-sm text-white tabular-nums ">
               {safePage + 1} / {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
               disabled={safePage === totalPages - 1}
-              className="rounded-lg border border-steel/20 bg-white px-3 py-1.5 text-sm text-charcoal hover:bg-canvas transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm text-ink hover:bg-ground transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
               →
             </button>

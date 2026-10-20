@@ -1,12 +1,18 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Inter, Lora } from 'next/font/google'
-import Image from 'next/image'
 import './globals.css'
-import Header from '@/components/Header'
-import BottomNav from '@/components/BottomNav'
+import AppChrome from '@/components/AppChrome'
+import { SessionProvider } from '@/components/SessionProvider'
+import { ThemeProvider } from '@/components/ThemeProvider'
+import { THEME_BOOT_SCRIPT } from '@/lib/theme'
 
-const inter = Inter({ subsets: ['latin'] })
-const lora = Lora({ subsets: ['latin'], weight: ['700'], variable: '--font-lora' })
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
+const lora = Lora({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-lora',
+})
 
 export const metadata: Metadata = {
   title: 'The Uncovery Devotional',
@@ -39,37 +45,30 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F6F2EC' },
+    { media: '(prefers-color-scheme: dark)', color: '#101C30' },
+  ],
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta name="mobile-web-app-capable" content="yes" />
+        {/* Paint the right theme before React loads */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body className={`${inter.className} ${lora.variable}`}>
-        <div className="relative min-h-screen">
-          {/* Fixed background: image + overlay sit behind all content */}
-          <div className="fixed inset-0 -z-10">
-            <Image
-              src="/login-hero.jpg"
-              alt=""
-              fill
-              sizes="100vw"
-              className="object-cover"
-              priority
-            />
-            <div className="absolute inset-0 bg-black/50" />
-          </div>
-
-          <Header />
-          <main className="mx-auto max-w-reading px-4 pt-[72px] pb-24 md:pb-10">
-            {children}
-          </main>
-          <BottomNav />
-        </div>
+      <body className={`${inter.variable} ${lora.variable} font-sans`}>
+        <SessionProvider>
+          <ThemeProvider>
+            <AppChrome>{children}</AppChrome>
+          </ThemeProvider>
+        </SessionProvider>
       </body>
     </html>
   )

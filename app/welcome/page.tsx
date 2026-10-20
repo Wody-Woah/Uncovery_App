@@ -113,7 +113,7 @@ export default function WelcomePage() {
         .single()
 
       if (flags?.has_seen_welcome) {
-        router.push('/dashboard')
+        window.location.href = '/today'
         return
       }
 

@@ -127,7 +127,7 @@ export default function EditDevotionPage() {
     return (
       <div className="space-y-8">
         <div className="h-7 w-40 rounded bg-white/20 animate-pulse" />
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-5 animate-pulse">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-5 animate-pulse">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="space-y-2">
               <div className="h-3 w-24 rounded bg-steel/10" />
@@ -143,8 +143,8 @@ export default function EditDevotionPage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center space-y-2">
-          <p className="text-white font-semibold text-shadow-hero">Not authorized.</p>
-          <p className="text-sm text-white/80 text-shadow-hero">You don&apos;t have admin access.</p>
+          <p className="text-white font-semibold ">Not authorized.</p>
+          <p className="text-sm text-muted">You don&apos;t have admin access.</p>
         </div>
       </div>
     )
@@ -154,11 +154,11 @@ export default function EditDevotionPage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center space-y-4">
-          <p className="text-white font-semibold text-shadow-hero">Devotion not found.</p>
-          <p className="text-sm text-white/80 text-shadow-hero">It may have been deleted or the link is incorrect.</p>
+          <p className="text-white font-semibold ">Devotion not found.</p>
+          <p className="text-sm text-muted">It may have been deleted or the link is incorrect.</p>
           <Link
             href="/admin/devotions"
-            className="inline-block text-sm text-blue-300 hover:underline text-shadow-hero"
+            className="inline-block text-sm text-blue-300 hover:underline "
           >
             ← Back to All Devotions
           </Link>
@@ -170,7 +170,7 @@ export default function EditDevotionPage() {
   // ── Form ─────────────────────────────────────────────────────────
 
   const inputClass =
-    'w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
+    'w-full rounded-lg border border-line bg-ground px-3 py-2.5 text-ink placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
   const labelClass = 'block text-xs uppercase tracking-widest text-steel mb-2'
 
   return (
@@ -182,14 +182,14 @@ export default function EditDevotionPage() {
           onClick={() => setConfirming(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-steel/20 bg-white p-6 shadow-lg space-y-4"
+            className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-lg space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h2 className="text-base font-semibold text-charcoal">Save changes?</h2>
+              <h2 className="text-base font-semibold text-ink">Save changes?</h2>
               <p className="text-sm text-muted mt-1">
                 This will update the devotion for{' '}
-                <span className="text-charcoal font-medium">
+                <span className="text-ink font-medium">
                   {MONTHS[month - 1]} {safeDay}
                 </span>
                 .
@@ -204,7 +204,7 @@ export default function EditDevotionPage() {
               </button>
               <button
                 onClick={() => setConfirming(false)}
-                className="text-sm text-muted hover:text-charcoal transition-colors"
+                className="text-sm text-muted hover:text-ink transition-colors"
               >
                 Cancel
               </button>
@@ -216,17 +216,17 @@ export default function EditDevotionPage() {
       {/* Breadcrumb + heading */}
       <div>
         <div className="flex items-center gap-2 mb-1">
-          <Link href="/admin" className="text-sm text-blue-300 hover:underline text-shadow-hero">
+          <Link href="/admin" className="text-sm text-blue-300 hover:underline ">
             Admin
           </Link>
-          <span className="text-sm text-white text-shadow-hero">/</span>
-          <Link href="/admin/devotions" className="text-sm text-blue-300 hover:underline text-shadow-hero">
+          <span className="text-sm text-ink">/</span>
+          <Link href="/admin/devotions" className="text-sm text-blue-300 hover:underline ">
             All Devotions
           </Link>
-          <span className="text-sm text-white text-shadow-hero">/</span>
-          <span className="text-sm text-white text-shadow-hero">Edit</span>
+          <span className="text-sm text-ink">/</span>
+          <span className="text-sm text-ink">Edit</span>
         </div>
-        <h1 className="text-2xl font-semibold text-white text-shadow-hero">Edit Devotion</h1>
+        <h1 className="text-2xl font-semibold text-ink">Edit Devotion</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -239,7 +239,7 @@ export default function EditDevotionPage() {
 
         {/* Success banner */}
         {saved && (
-          <div className="rounded-lg bg-steel/10 border border-steel/20 px-4 py-3 flex items-center justify-between gap-4">
+          <div className="rounded-lg bg-steel/10 border border-line px-4 py-3 flex items-center justify-between gap-4">
             <p className="text-sm text-steel font-medium">Changes saved.</p>
             <Link
               href={`/devotion/${month}/${safeDay}`}
@@ -252,7 +252,7 @@ export default function EditDevotionPage() {
 
         {/* Date */}
         <AnimatedCard delay={0}>
-        <div className="rounded-2xl border border-steel/20 bg-white p-6 shadow-sm space-y-5">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-5">
           <p className={labelClass}>Date</p>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -289,7 +289,7 @@ export default function EditDevotionPage() {
 
         {/* Content */}
         <AnimatedCard delay={0.08}>
-        <div className="rounded-2xl border border-steel/20 bg-white p-6 shadow-sm space-y-5">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-5">
           <p className={labelClass}>Content</p>
 
           <div>
@@ -364,10 +364,10 @@ export default function EditDevotionPage() {
 
         {/* Settings */}
         <AnimatedCard delay={0.16}>
-        <div className="rounded-2xl border border-steel/20 bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-charcoal">Published</p>
+              <p className="text-sm font-medium text-ink">Published</p>
               <p className="text-xs text-muted mt-0.5">Visible to all readers</p>
             </div>
             <button
@@ -379,7 +379,7 @@ export default function EditDevotionPage() {
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                className={`inline-block h-4 w-4 transform rounded-full bg-card shadow transition-transform ${
                   published ? 'translate-x-6' : 'translate-x-1'
                 }`}
               />
@@ -399,7 +399,7 @@ export default function EditDevotionPage() {
           </button>
           <Link
             href="/admin/devotions"
-            className="text-sm text-white text-shadow-hero hover:text-white/70 transition-colors"
+            className="text-sm text-ink hover:text-white/70 transition-colors"
           >
             ← All Devotions
           </Link>

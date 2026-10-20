@@ -45,7 +45,7 @@ export default function ResetPasswordPage() {
       setError('Something went wrong. Please try again or request a new reset link.')
     } else {
       setSuccess(true)
-      setTimeout(() => { window.location.href = '/dashboard' }, 2500)
+      setTimeout(() => { window.location.href = '/today' }, 2500)
     }
   }
 

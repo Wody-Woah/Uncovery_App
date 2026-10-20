@@ -95,7 +95,7 @@ export default function EditUpdatePage() {
     return (
       <div className="space-y-8">
         <div className="h-7 w-36 rounded bg-white/20 animate-pulse" />
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-5 animate-pulse">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-5 animate-pulse">
           {[0, 1].map((i) => (
             <div key={i} className="space-y-2">
               <div className="h-3 w-24 rounded bg-steel/10" />
@@ -111,8 +111,8 @@ export default function EditUpdatePage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center space-y-2">
-          <p className="text-white font-semibold text-shadow-hero">Not authorized.</p>
-          <p className="text-sm text-white/80 text-shadow-hero">You don&apos;t have admin access.</p>
+          <p className="text-white font-semibold ">Not authorized.</p>
+          <p className="text-sm text-muted">You don&apos;t have admin access.</p>
         </div>
       </div>
     )
@@ -122,8 +122,8 @@ export default function EditUpdatePage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center space-y-4">
-          <p className="text-white font-semibold text-shadow-hero">Update not found.</p>
-          <Link href="/admin/updates" className="inline-block text-sm text-blue-300 hover:underline text-shadow-hero">
+          <p className="text-white font-semibold ">Update not found.</p>
+          <Link href="/admin/updates" className="inline-block text-sm text-blue-300 hover:underline ">
             ← Back to Updates
           </Link>
         </div>
@@ -131,20 +131,20 @@ export default function EditUpdatePage() {
     )
   }
 
-  const inputClass = 'w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
+  const inputClass = 'w-full rounded-lg border border-line bg-ground px-3 py-2.5 text-ink placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
   const labelClass = 'block text-xs uppercase tracking-widest text-steel mb-2'
 
   return (
     <div className="space-y-8">
       <div>
         <div className="flex items-center gap-2 mb-1">
-          <Link href="/admin" className="text-sm text-blue-300 hover:underline text-shadow-hero">Admin</Link>
-          <span className="text-sm text-white text-shadow-hero">/</span>
-          <Link href="/admin/updates" className="text-sm text-blue-300 hover:underline text-shadow-hero">From the Author</Link>
-          <span className="text-sm text-white text-shadow-hero">/</span>
-          <span className="text-sm text-white text-shadow-hero">Edit</span>
+          <Link href="/admin" className="text-sm text-blue-300 hover:underline ">Admin</Link>
+          <span className="text-sm text-ink">/</span>
+          <Link href="/admin/updates" className="text-sm text-blue-300 hover:underline ">From the Author</Link>
+          <span className="text-sm text-ink">/</span>
+          <span className="text-sm text-ink">Edit</span>
         </div>
-        <h1 className="text-2xl font-semibold text-white text-shadow-hero">Edit Update</h1>
+        <h1 className="text-2xl font-semibold text-ink">Edit Update</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -153,13 +153,13 @@ export default function EditUpdatePage() {
         )}
 
         {saved && (
-          <div className="rounded-lg bg-steel/10 border border-steel/20 px-4 py-3 text-sm text-steel font-medium">
+          <div className="rounded-lg bg-steel/10 border border-line px-4 py-3 text-sm text-steel font-medium">
             Changes saved.
           </div>
         )}
 
         <AnimatedCard delay={0}>
-        <div className="rounded-2xl border border-steel/20 bg-white p-6 shadow-sm space-y-5">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-5">
           <div>
             <label className={labelClass}>Title</label>
             <input
@@ -187,10 +187,10 @@ export default function EditUpdatePage() {
         </AnimatedCard>
 
         <AnimatedCard delay={0.08}>
-        <div className="rounded-2xl border border-steel/20 bg-white p-6 shadow-sm space-y-4">
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-charcoal">Published</p>
+              <p className="text-sm font-medium text-ink">Published</p>
               <p className="text-xs text-muted mt-0.5">Visible to all readers</p>
             </div>
             <button
@@ -199,13 +199,13 @@ export default function EditUpdatePage() {
               aria-pressed={published}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-steel/30 ${published ? 'bg-steel' : 'bg-steel/20'}`}
             >
-              <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${published ? 'translate-x-6' : 'translate-x-1'}`} />
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-card shadow transition-transform ${published ? 'translate-x-6' : 'translate-x-1'}`} />
             </button>
           </div>
 
-          <div className="flex items-center justify-between border-t border-steel/10 pt-4">
+          <div className="flex items-center justify-between border-t border-line pt-4">
             <div>
-              <p className="text-sm font-medium text-charcoal">Pinned</p>
+              <p className="text-sm font-medium text-ink">Pinned</p>
               <p className="text-xs text-muted mt-0.5">Show at the top of the list</p>
             </div>
             <button
@@ -214,7 +214,7 @@ export default function EditUpdatePage() {
               aria-pressed={pinned}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-steel/30 ${pinned ? 'bg-steel' : 'bg-steel/20'}`}
             >
-              <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${pinned ? 'translate-x-6' : 'translate-x-1'}`} />
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-card shadow transition-transform ${pinned ? 'translate-x-6' : 'translate-x-1'}`} />
             </button>
           </div>
         </div>
@@ -230,7 +230,7 @@ export default function EditUpdatePage() {
           </button>
           <Link
             href="/admin/updates"
-            className="text-sm text-white text-shadow-hero hover:text-white/70 transition-colors"
+            className="text-sm text-ink hover:text-white/70 transition-colors"
           >
             ← All Updates
           </Link>

@@ -56,8 +56,8 @@ export default function NewGroupPage() {
   return (
     <div className="space-y-4">
       <div className="text-center space-y-1">
-        <h1 className="font-display text-5xl font-bold text-brand-blue text-shadow-hero">Create a Group</h1>
-        <p className="text-sm text-white/80 text-shadow-hero">
+        <h1 className="font-display text-[26px] font-semibold text-ink">Create a Group</h1>
+        <p className="text-sm text-muted">
           You&apos;ll get an invite code to share after creating.
         </p>
       </div>
@@ -65,7 +65,7 @@ export default function NewGroupPage() {
       <AnimatedCard>
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-5"
+        className="rounded-2xl border border-line bg-card p-6 shadow-sm space-y-5"
       >
         <div>
           <label className="block text-xs uppercase tracking-widest text-steel mb-2">
@@ -77,7 +77,7 @@ export default function NewGroupPage() {
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Morning Readers"
             maxLength={60}
-            className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30"
+            className="w-full rounded-lg border border-line bg-ground px-3 py-2.5 text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30"
           />
         </div>
 
@@ -92,7 +92,7 @@ export default function NewGroupPage() {
             placeholder="What is this group about?"
             rows={3}
             maxLength={200}
-            className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30 resize-none"
+            className="w-full rounded-lg border border-line bg-ground px-3 py-2.5 text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30 resize-none"
           />
         </div>
 
@@ -110,7 +110,7 @@ export default function NewGroupPage() {
 
       <Link
         href="/groups"
-        className="block w-full rounded-xl border border-white/20 bg-white/15 px-4 py-3 text-center text-sm font-medium text-white hover:bg-white/25 transition-colors backdrop-blur-sm"
+        className="block w-full rounded-xl border border-line-strong bg-card px-4 py-3 text-center text-sm font-medium text-ink hover:bg-ground transition-colors"
       >
         ← Back to Groups
       </Link>

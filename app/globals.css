@@ -2,13 +2,82 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------------------------------------------------------------------------
+   Theme tokens. RGB triplets so Tailwind opacity modifiers work (see tailwind.config.ts).
+   Light palette = the "morning" boards, dark palette = the "night" boards.
+   --------------------------------------------------------------------------- */
+:root,
+:root[data-theme='dark'] .force-light {
+  --c-ground: 246 242 236;   /* #F6F2EC */
+  --c-paper: 251 248 243;    /* #FBF8F3 */
+  --c-card: 255 255 255;     /* #fff */
+  --c-nav: 251 249 245;      /* #FBF9F5 */
+  --c-ink: 43 42 40;         /* #2B2A28 */
+  --c-muted: 138 133 125;    /* #8A857D */
+  --c-steel: 95 127 150;     /* #5F7F96 */
+  --c-navy: 30 58 82;        /* #1E3A52 */
+  --c-sunrise: 212 117 90;   /* #D4755A */
+  --c-gold: 224 179 90;      /* #E0B35A */
+  --c-accent: 95 127 150;    /* steel */
+  --c-link: 95 127 150;      /* steel */
+  --c-line: rgba(95, 127, 150, 0.18);
+  --c-line-strong: rgba(95, 127, 150, 0.25);
+  --c-highlight: #FBE9A8;
+  --c-verse-rule: #D4755A;
+  --c-progress: #5F7F96;
+  --c-body-text: 43 42 40;
+  --shadow-hero: 0 10px 30px rgba(30, 58, 82, 0.25);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --c-ground: 16 28 48;      /* #101C30 */
+  --c-paper: 16 28 48;       /* reading surface is the ground in the dark; the paper card uses explicit colors */
+  --c-card: 24 42 68;        /* #182A44 */
+  --c-nav: 12 22 38;         /* #0C1626 */
+  --c-ink: 242 238 232;      /* #F2EEE8 */
+  --c-muted: 143 163 186;    /* #8FA3BA */
+  --c-steel: 95 127 150;     /* keep for filled buttons */
+  --c-navy: 30 58 82;
+  --c-sunrise: 231 154 127;  /* #E79A7F, lifted for dark */
+  --c-gold: 224 179 90;
+  --c-accent: 224 179 90;    /* gold */
+  --c-link: 169 196 216;     /* #A9C4D8 */
+  --c-line: rgba(255, 255, 255, 0.08);
+  --c-line-strong: rgba(255, 255, 255, 0.14);
+  --c-highlight: rgba(224, 179, 90, 0.35);
+  --c-verse-rule: #E0B35A;
+  --c-progress: #E0B35A;
+  --c-body-text: 228 221 208; /* #E4DDD0 */
+  --shadow-hero: 0 14px 34px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+/* Reading text size steps (Aa control). Default is step 1. */
+:root { --reading-size: 17.5px; }
+:root[data-text-size='0'] { --reading-size: 15.5px; }
+:root[data-text-size='2'] { --reading-size: 20px; }
+
 @layer base {
   html {
-    @apply text-charcoal antialiased;
+    @apply antialiased;
+    background-color: rgb(var(--c-ground));
+    color: rgb(var(--c-ink));
   }
 
   body {
-    @apply text-charcoal;
+    background-color: rgb(var(--c-ground));
+    color: rgb(var(--c-ink));
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input, textarea, select {
+    color: rgb(var(--c-ink));
+  }
+
+  ::selection {
+    background: var(--c-highlight);
+    color: rgb(var(--c-ink));
   }
 }
 
@@ -19,8 +88,35 @@
   .text-shadow-strong {
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 2px 12px rgba(0, 0, 0, 0.7);
   }
-  /* Reuses the same blue-300 (#93c5fd) already used on admin breadcrumb links */
+  /* Kept for the auth pages, which still sit on the hero photo */
   .text-brand-blue {
     color: #93c5fd;
   }
+  .border-line { border-color: var(--c-line); }
+  .border-line-strong { border-color: var(--c-line-strong); }
+  .divide-line > :not([hidden]) ~ :not([hidden]) { border-color: var(--c-line); }
+  .shadow-hero { box-shadow: var(--shadow-hero); }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .reading-body {
+    font-family: var(--font-lora), Georgia, serif;
+    font-size: var(--reading-size);
+    line-height: 1.8;
+    color: rgb(var(--c-body-text));
+  }
+  .reading-body mark {
+    background: var(--c-highlight);
+    color: inherit;
+    padding: 1px 0;
+    border-radius: 2px;
+  }
+  .safe-top { padding-top: max(58px, env(safe-area-inset-top)); }
+  .safe-bottom { padding-bottom: max(26px, env(safe-area-inset-bottom)); }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
 }

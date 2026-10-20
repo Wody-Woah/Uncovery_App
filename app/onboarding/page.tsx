@@ -1,345 +1,189 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
+import { getLocalDateString } from '@/lib/dates'
+import { formatHour, REMINDER_LOCAL_HOURS } from '@/lib/pushUtils'
+import { useSession } from '@/components/SessionProvider'
 
-import { urlBase64ToUint8Array, localToUtc, formatHour, REMINDER_LOCAL_HOURS } from '@/lib/pushUtils'
+type Intent = 'recovery' | 'supporting' | 'faith' | 'reading'
+
+const INTENTS: { value: Intent; title: string; sub: string }[] = [
+  { value: 'recovery', title: 'I’m in recovery', sub: 'Newly sober or years in. We’ll add a Days Clean counter.' },
+  { value: 'supporting', title: 'I’m walking with someone who is', sub: 'A spouse, parent, sponsor, or friend.' },
+  { value: 'faith', title: 'I’m rebuilding my faith', sub: 'Questioning, returning, or starting over.' },
+  { value: 'reading', title: 'I just want a daily reading', sub: 'Keep it simple. One devotion a day.' },
+]
+
+const TOTAL_STEPS = 4
 
 export default function OnboardingPage() {
-  const router = useRouter()
+  const { user } = useSession()
+  const [ready, setReady] = useState(false)
   const [step, setStep] = useState(1)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [intent, setIntent] = useState<Intent>('recovery')
   const [displayName, setDisplayName] = useState('')
   const [cleanDate, setCleanDate] = useState('')
+  const [reminderHour, setReminderHour] = useState(7)
   const [saving, setSaving] = useState(false)
-  const [ready, setReady] = useState(false)
-
-  const [notifSupported, setNotifSupported] = useState(false)
-  const [notifPermission, setNotifPermission] = useState<NotificationPermission>('default')
-  const [notifEnabled, setNotifEnabled] = useState(false)
-  const [notifLoading, setNotifLoading] = useState(false)
-  const [selectedLocalHour, setSelectedLocalHour] = useState(9)
 
   useEffect(() => {
-    async function init() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-
-      const { data: flags } = await supabase
-        .from('user_flags')
-        .select('has_seen_onboarding')
-        .eq('user_id', user.id)
-        .single()
-
-      if (flags?.has_seen_onboarding) {
-        router.push('/dashboard')
-        return
-      }
-
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('display_name, clean_date')
-        .eq('id', user.id)
-        .single()
-
+    if (user === undefined) return
+    if (user === null) { window.location.href = '/login'; return }
+    async function init(userId: string) {
+      const [{ data: flags }, { data: profile }] = await Promise.all([
+        supabase.from('user_flags').select('has_seen_onboarding').eq('user_id', userId).maybeSingle(),
+        supabase.from('profiles').select('display_name, clean_date, intent, reminder_hour').eq('id', userId).maybeSingle(),
+      ])
+      if (flags?.has_seen_onboarding) { window.location.href = '/today'; return }
       if (profile?.display_name) setDisplayName(profile.display_name)
       if (profile?.clean_date) setCleanDate(profile.clean_date)
-
-      const supported =
-        typeof window !== 'undefined' &&
-        'Notification' in window &&
-        'serviceWorker' in navigator &&
-        'PushManager' in window
-      setNotifSupported(supported)
-      if (supported) setNotifPermission(Notification.permission)
-
-      setUserId(user.id)
+      if (profile?.intent) setIntent(profile.intent as Intent)
+      if (profile?.reminder_hour != null) setReminderHour(profile.reminder_hour)
       setReady(true)
     }
-    init()
-  }, [router])
+    init(user.id)
+  }, [user])
 
-  async function completeOnboarding() {
-    if (!userId) return
-    await supabase
-      .from('user_flags')
-      .update({ has_seen_onboarding: true })
-      .eq('user_id', userId)
-    window.location.href = '/dashboard'
+  async function patch(fields: Record<string, unknown>) {
+    if (!user) return
+    await supabase.from('profiles').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', user.id)
   }
 
-  async function handleStep1Continue() {
-    if (!userId || saving) return
+  async function finish() {
+    if (!user) return
     setSaving(true)
-    if (displayName.trim()) {
-      await supabase
-        .from('profiles')
-        .update({ display_name: displayName.trim(), updated_at: new Date().toISOString() })
-        .eq('id', userId)
-    }
-    setSaving(false)
-    setStep(2)
+    await supabase.from('user_flags').upsert({ user_id: user.id, has_seen_onboarding: true }, { onConflict: 'user_id' })
+    window.location.href = '/today/read'
   }
 
-  async function handleStep2Continue() {
-    if (!userId || saving) return
+  async function next() {
+    if (saving) return
     setSaving(true)
-    if (cleanDate) {
-      await supabase
-        .from('profiles')
-        .update({ clean_date: cleanDate, show_clean_date_card: true, updated_at: new Date().toISOString() })
-        .eq('id', userId)
-    }
-    setSaving(false)
-    setStep(3)
-  }
-
-  async function handleEnableNotifications() {
-    if (notifLoading || !userId) return
-    setNotifLoading(true)
     try {
-      const reg = await navigator.serviceWorker.register('/sw.js')
-      await navigator.serviceWorker.ready
-      const permission = await Notification.requestPermission()
-      setNotifPermission(permission)
-      if (permission !== 'granted') { setNotifLoading(false); return }
-
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!),
-      })
-
-      const { data: { session } } = await supabase.auth.getSession()
-      await fetch('/api/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
-        body: JSON.stringify({ subscription: sub.toJSON(), reminderHour: localToUtc(selectedLocalHour) }),
-      })
-      setNotifEnabled(true)
-    } catch (err) {
-      console.error('Notification enable error:', err)
+      if (step === 1) await patch({ intent })
+      if (step === 2 && displayName.trim()) await patch({ display_name: displayName.trim() })
+      if (step === 3 && cleanDate) await patch({ clean_date: cleanDate, show_clean_date_card: true })
+      if (step === 4) {
+        await patch({ reminder_hour: reminderHour, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+        await finish()
+        return
+      }
+    } finally {
+      setSaving(false)
     }
-    setNotifLoading(false)
+    setStep((s) => Math.min(TOTAL_STEPS, s + 1))
   }
 
-  async function handleTimeChange(newLocalHour: number) {
-    setSelectedLocalHour(newLocalHour)
-    if (!userId) return
-    await supabase
-      .from('push_subscriptions')
-      .update({ reminder_hour: localToUtc(newLocalHour) })
-      .eq('user_id', userId)
-  }
+  const firstName = displayName.trim().split(' ')[0]
+  const showCleanStep = intent === 'recovery'
 
-  const today = new Date().toISOString().split('T')[0]
+  // Skip the clean-date step for people who are not in recovery themselves.
+  useEffect(() => {
+    if (step === 3 && !showCleanStep) setStep(4)
+  }, [step, showCleanStep])
 
   if (!ready) {
     return (
-      <div className="space-y-5 py-4">
-        <div className="flex justify-center gap-2">
-          <div className="h-2 w-2 rounded-full bg-white/60" />
-          <div className="h-2 w-2 rounded-full bg-white/25" />
-          <div className="h-2 w-2 rounded-full bg-white/25" />
-        </div>
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-4 animate-pulse">
-          <div className="space-y-2 text-center">
-            <div className="h-3 w-16 rounded bg-steel/10 mx-auto" />
-            <div className="h-5 w-48 rounded bg-steel/10 mx-auto" />
-            <div className="h-3 w-64 rounded bg-steel/10 mx-auto" />
-          </div>
-          <div className="h-10 w-full rounded-lg bg-steel/10" />
-          <div className="h-11 w-full rounded-xl bg-steel/10" />
-          <div className="h-8 w-full rounded-xl bg-steel/10" />
-        </div>
+      <div className="min-h-screen bg-ground px-6 pt-[60px] animate-pulse space-y-6">
+        <div className="flex gap-1.5">{[0, 1, 2, 3].map((i) => <span key={i} className="h-1 w-7 rounded bg-card" />)}</div>
+        <div className="space-y-2"><div className="h-3 w-24 rounded bg-card" /><div className="h-9 w-3/4 rounded bg-card" /></div>
+        <div className="space-y-2.5">{[0, 1, 2, 3].map((i) => <div key={i} className="h-16 rounded-2xl bg-card" />)}</div>
       </div>
     )
   }
 
+  const input = 'h-12 w-full rounded-xl border border-line-strong bg-card px-4 text-[15px] text-ink placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/30'
+
   return (
-    <div className="space-y-5 py-4">
-      {/* Progress dots */}
-      <div className="flex justify-center gap-2">
-        {[1, 2, 3].map((s) => (
-          <div
-            key={s}
-            className={`h-2 w-2 rounded-full transition-colors duration-300 ${
-              s === step ? 'bg-white' : s < step ? 'bg-white/60' : 'bg-white/25'
-            }`}
-          />
-        ))}
-      </div>
-
-      {step === 1 && (
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-5">
-          <div className="text-center space-y-1.5">
-            <p className="text-xs uppercase tracking-widest text-steel">Step 1 of 3</p>
-            <h2 className="text-xl font-semibold text-charcoal">What should we call you?</h2>
-            <p className="text-sm text-muted leading-relaxed">
-              This is how your name will appear to others in groups.
-            </p>
+    <div className="min-h-screen bg-ground text-ink">
+      <div className="mx-auto flex min-h-screen max-w-reading flex-col px-6 pt-[60px] pb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex gap-1.5" aria-label={`Step ${step} of ${TOTAL_STEPS}`}>
+            {Array.from({ length: TOTAL_STEPS }, (_, i) => (
+              <span key={i} className={`h-1 w-7 rounded-sm ${i < step ? 'bg-accent' : 'bg-accent/25'}`} />
+            ))}
           </div>
-
-          <input
-            type="text"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleStep1Continue()}
-            placeholder="Your first name or nickname"
-            autoFocus
-            className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30"
-          />
-
-          <div className="space-y-2">
-            <button
-              onClick={handleStep1Continue}
-              disabled={saving}
-              className="w-full rounded-xl bg-steel px-4 py-3 text-sm font-medium text-white hover:bg-steel/90 transition-colors disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : 'Continue'}
-            </button>
-            <button
-              onClick={() => setStep(2)}
-              className="w-full rounded-xl px-4 py-2.5 text-sm text-muted hover:text-charcoal transition-colors"
-            >
-              Skip for now
-            </button>
-          </div>
+          <button onClick={finish} className="flex h-11 items-center text-[13px] font-medium text-muted">Skip</button>
         </div>
-      )}
 
-      {step === 2 && (
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-5">
-          <div className="text-center space-y-1.5">
-            <p className="text-xs uppercase tracking-widest text-steel">Step 2 of 3</p>
-            <h2 className="text-xl font-semibold text-charcoal">Do you have a sobriety date?</h2>
-            <p className="text-sm text-muted leading-relaxed">
-              If you do, we&apos;ll show a Days Clean counter on your home screen — a daily reminder of how far you&apos;ve come.
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <input
-              type="date"
-              value={cleanDate}
-              onChange={(e) => setCleanDate(e.target.value)}
-              max={today}
-              className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal focus:outline-none focus:ring-2 focus:ring-steel/30"
-            />
-            <p className="text-xs text-muted">You can always add or change this in your profile.</p>
-          </div>
-
-          <div className="space-y-2">
-            <button
-              onClick={handleStep2Continue}
-              disabled={saving}
-              className="w-full rounded-xl bg-steel px-4 py-3 text-sm font-medium text-white hover:bg-steel/90 transition-colors disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : 'Continue'}
-            </button>
-            <button
-              onClick={() => setStep(3)}
-              className="w-full rounded-xl px-4 py-2.5 text-sm text-muted hover:text-charcoal transition-colors"
-            >
-              Skip for now
-            </button>
-          </div>
-        </div>
-      )}
-
-      {step === 3 && (
-        <div className="rounded-2xl border border-steel/15 bg-white p-6 shadow-sm space-y-5">
-          <div className="text-center space-y-1.5">
-            <p className="text-xs uppercase tracking-widest text-steel">Step 3 of 3</p>
-            <h2 className="text-xl font-semibold text-charcoal">Stay on track</h2>
-            <p className="text-sm text-muted leading-relaxed">
-              Get a gentle daily reminder to read your devotion. You can change this anytime in Settings.
-            </p>
-          </div>
-
-          {!notifSupported ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted text-center">
-                Push notifications aren&apos;t available in this browser. On iPhone, add the app to your Home Screen first — then enable reminders in Settings.
-              </p>
-              <button
-                onClick={completeOnboarding}
-                className="w-full rounded-xl bg-steel px-4 py-3 text-sm font-medium text-white hover:bg-steel/90 transition-colors"
-              >
-                Go to App
-              </button>
+        {step === 1 && (
+          <>
+            <div className="mt-9 flex flex-col gap-2">
+              <p className="eyebrow text-[12px] text-accent">Welcome{firstName ? `, ${firstName}` : ''}</p>
+              <h1 className="font-display text-[30px] font-semibold leading-[1.18]" style={{ textWrap: 'balance' }}>What brings you here?</h1>
+              <p className="text-[15px] leading-[1.5] text-muted">We&apos;ll shape your first week around it. Nothing here is shared.</p>
             </div>
-          ) : notifPermission === 'denied' ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted text-center">
-                Notifications are blocked in your browser settings. You can enable them later from the Settings page.
-              </p>
-              <button
-                onClick={completeOnboarding}
-                className="w-full rounded-xl bg-steel px-4 py-3 text-sm font-medium text-white hover:bg-steel/90 transition-colors"
-              >
-                Go to App
-              </button>
+            <div className="mt-7 flex flex-1 flex-col gap-2.5">
+              {INTENTS.map((opt) => {
+                const active = intent === opt.value
+                return (
+                  <label key={opt.value} className={`flex cursor-pointer items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 ${active ? 'border-2 border-accent' : 'border border-line-strong'}`}>
+                    <input type="radio" name="intent" value={opt.value} checked={active} onChange={() => setIntent(opt.value)} className="h-5 w-5 accent-[rgb(var(--c-accent))]" />
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-[15px] font-semibold">{opt.title}</span>
+                      <span className="text-[12.5px] text-muted">{opt.sub}</span>
+                    </span>
+                  </label>
+                )
+              })}
             </div>
-          ) : notifEnabled ? (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-steel/10 border border-steel/20 px-4 py-3 text-sm text-steel font-medium text-center">
-                Daily reminders are on ✓
-              </div>
-              <div>
-                <label className="block text-xs uppercase tracking-widest text-steel mb-2">Reminder Time</label>
-                <select
-                  value={selectedLocalHour}
-                  onChange={(e) => handleTimeChange(Number(e.target.value))}
-                  className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-steel/30"
-                >
-                  {REMINDER_LOCAL_HOURS.map((h) => (
-                    <option key={h} value={h}>{formatHour(h)}</option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted mt-1.5">Times shown in your local timezone.</p>
-              </div>
-              <button
-                onClick={completeOnboarding}
-                className="w-full rounded-xl bg-steel px-4 py-3 text-sm font-medium text-white hover:bg-steel/90 transition-colors"
-              >
-                Go to App
-              </button>
+            <p className="mt-4 text-center text-xs text-muted">Next: your name{showCleanStep ? ', your clean date (optional)' : ''}, reminder time, then today&apos;s reading.</p>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div className="mt-9 flex flex-col gap-2">
+              <p className="eyebrow text-[12px] text-accent">Step 2 of {TOTAL_STEPS}</p>
+              <h1 className="font-display text-[30px] font-semibold leading-[1.18]">What should we call you?</h1>
+              <p className="text-[15px] leading-[1.5] text-muted">This is how your name appears to others in groups. A first name or nickname is fine.</p>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs uppercase tracking-widest text-steel mb-2">What time works best?</label>
-                <select
-                  value={selectedLocalHour}
-                  onChange={(e) => setSelectedLocalHour(Number(e.target.value))}
-                  className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-steel/30"
-                >
-                  {REMINDER_LOCAL_HOURS.map((h) => (
-                    <option key={h} value={h}>{formatHour(h)}</option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted mt-1.5">Times shown in your local timezone.</p>
-              </div>
-              <div className="space-y-2">
-                <button
-                  onClick={handleEnableNotifications}
-                  disabled={notifLoading}
-                  className="w-full rounded-xl bg-steel px-4 py-3 text-sm font-medium text-white hover:bg-steel/90 transition-colors disabled:opacity-60"
-                >
-                  {notifLoading ? 'Enabling…' : 'Enable Daily Reminders'}
-                </button>
-                <button
-                  onClick={completeOnboarding}
-                  className="w-full rounded-xl px-4 py-2.5 text-sm text-muted hover:text-charcoal transition-colors"
-                >
-                  Skip for now
-                </button>
-              </div>
+            <div className="mt-7 flex-1">
+              <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && next()} placeholder="Your first name or nickname" autoFocus className={input} />
             </div>
+          </>
+        )}
+
+        {step === 3 && showCleanStep && (
+          <>
+            <div className="mt-9 flex flex-col gap-2">
+              <p className="eyebrow text-[12px] text-accent">Step 3 of {TOTAL_STEPS}</p>
+              <h1 className="font-display text-[30px] font-semibold leading-[1.18]">Do you have a clean date?</h1>
+              <p className="text-[15px] leading-[1.5] text-muted">We&apos;ll count your days and mark the milestones. You can add or change this any time, and it is never shared.</p>
+            </div>
+            <div className="mt-7 flex-1 space-y-2">
+              <input type="date" value={cleanDate} onChange={(e) => setCleanDate(e.target.value)} max={getLocalDateString()} className={input} />
+              <p className="text-xs text-muted">Not sure, or not today? Skip this for now.</p>
+            </div>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <div className="mt-9 flex flex-col gap-2">
+              <p className="eyebrow text-[12px] text-accent">Step {TOTAL_STEPS} of {TOTAL_STEPS}</p>
+              <h1 className="font-display text-[30px] font-semibold leading-[1.18]">When do you usually have a quiet minute?</h1>
+              <p className="text-[15px] leading-[1.5] text-muted">We&apos;ll offer a reminder at this time after your first reading. Nothing is sent until you say yes.</p>
+            </div>
+            <div className="mt-7 flex-1 space-y-2">
+              <select value={reminderHour} onChange={(e) => setReminderHour(Number(e.target.value))} className={input}>
+                {REMINDER_LOCAL_HOURS.map((h) => <option key={h} value={h}>{formatHour(h)}</option>)}
+              </select>
+              <p className="text-xs text-muted">Shown in your local time.</p>
+            </div>
+          </>
+        )}
+
+        <div className="mt-4 flex flex-col gap-2.5">
+          <button onClick={next} disabled={saving} className="h-[50px] rounded-[14px] bg-navy text-[15px] font-semibold text-white disabled:opacity-60">
+            {saving ? 'One moment…' : step === TOTAL_STEPS ? 'Start today’s reading' : 'Continue'}
+          </button>
+          {step > 1 && step < TOTAL_STEPS && (
+            <button onClick={() => setStep((s) => Math.min(TOTAL_STEPS, s + 1))} className="h-10 text-sm font-medium text-muted">Skip for now</button>
           )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

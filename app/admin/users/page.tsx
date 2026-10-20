@@ -118,14 +118,14 @@ export default function AdminUsersPage() {
           <div className="h-9 flex-1 rounded-lg bg-white/20 animate-pulse" />
           <div className="h-9 w-36 rounded-lg bg-white/20 animate-pulse" />
         </div>
-        <div className="rounded-2xl border border-steel/20 bg-white shadow-sm overflow-hidden animate-pulse">
-          <div className="hidden sm:flex gap-4 px-5 py-3 border-b border-steel/10 bg-canvas">
+        <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden animate-pulse">
+          <div className="hidden sm:flex gap-4 px-5 py-3 border-b border-line bg-ground">
             {[1, 1, 0.5, 0.6, 0.3, 0.4, 0.2].map((flex, i) => (
               <div key={i} className="h-3 rounded bg-steel/10" style={{ flex }} />
             ))}
           </div>
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-steel/10 last:border-0">
+            <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-line last:border-0">
               <div className="h-3 flex-1 rounded bg-steel/10" />
               <div className="h-3 flex-1 rounded bg-steel/10" />
               <div className="h-3 w-16 rounded bg-steel/10" />
@@ -144,21 +144,21 @@ export default function AdminUsersPage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center space-y-2">
-          <p className="text-white font-semibold text-shadow-hero">Not authorized.</p>
-          <p className="text-sm text-white/80 text-shadow-hero">You don&apos;t have admin access.</p>
+          <p className="text-white font-semibold ">Not authorized.</p>
+          <p className="text-sm text-muted">You don&apos;t have admin access.</p>
         </div>
       </div>
     )
   }
 
   const controlClass =
-    'rounded-lg border border-steel/20 bg-canvas px-3 py-2 text-sm text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
+    'rounded-lg border border-line bg-ground px-3 py-2 text-sm text-ink placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30'
 
   const roleButtonClass = (isAdminUser: boolean) =>
     `inline-flex items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors disabled:opacity-50 ${
       isAdminUser
         ? 'bg-steel/10 text-steel hover:bg-steel/20'
-        : 'border border-steel/15 text-muted hover:bg-canvas'
+        : 'border border-line text-muted hover:bg-ground'
     }`
 
   return (
@@ -171,12 +171,12 @@ export default function AdminUsersPage() {
           onClick={() => setDeleteTarget(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-steel/20 bg-white p-6 shadow-lg space-y-4"
+            className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-lg space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h2 className="text-base font-semibold text-charcoal">Delete user?</h2>
-              <p className="text-sm font-medium text-charcoal mt-2">{deleteTarget.display_name}</p>
+              <h2 className="text-base font-semibold text-ink">Delete user?</h2>
+              <p className="text-sm font-medium text-ink mt-2">{deleteTarget.display_name}</p>
               <p className="text-sm text-muted">{deleteTarget.email}</p>
               <p className="text-sm text-muted mt-2">
                 This permanently deletes their account and all associated data. This cannot be undone.
@@ -192,7 +192,7 @@ export default function AdminUsersPage() {
               </button>
               <button
                 onClick={() => setDeleteTarget(null)}
-                className="text-sm text-muted hover:text-charcoal transition-colors"
+                className="text-sm text-muted hover:text-ink transition-colors"
               >
                 Cancel
               </button>
@@ -208,14 +208,14 @@ export default function AdminUsersPage() {
           onClick={() => setToggleTarget(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-steel/20 bg-white p-6 shadow-lg space-y-4"
+            className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-lg space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h2 className="text-base font-semibold text-charcoal">
+              <h2 className="text-base font-semibold text-ink">
                 {toggleTarget.is_admin ? 'Remove admin access?' : 'Grant admin access?'}
               </h2>
-              <p className="text-sm font-medium text-charcoal mt-2">{toggleTarget.display_name}</p>
+              <p className="text-sm font-medium text-ink mt-2">{toggleTarget.display_name}</p>
               <p className="text-sm text-muted">{toggleTarget.email}</p>
               <p className="text-sm text-muted mt-2">
                 {toggleTarget.is_admin
@@ -232,7 +232,7 @@ export default function AdminUsersPage() {
               </button>
               <button
                 onClick={() => setToggleTarget(null)}
-                className="text-sm text-muted hover:text-charcoal transition-colors"
+                className="text-sm text-muted hover:text-ink transition-colors"
               >
                 Cancel
               </button>
@@ -244,13 +244,13 @@ export default function AdminUsersPage() {
       {/* Header */}
       <div>
         <div className="flex items-center gap-2 mb-1">
-          <Link href="/admin" className="text-sm text-blue-300 hover:underline text-shadow-hero">Admin</Link>
-          <span className="text-sm text-white text-shadow-hero">/</span>
-          <span className="text-sm text-white text-shadow-hero">Users</span>
+          <Link href="/admin" className="text-sm text-blue-300 hover:underline ">Admin</Link>
+          <span className="text-sm text-ink">/</span>
+          <span className="text-sm text-ink">Users</span>
         </div>
-        <h1 className="text-2xl font-semibold text-white text-shadow-hero">Users</h1>
+        <h1 className="text-2xl font-semibold text-ink">Users</h1>
         {!fetching && (
-          <p className="text-sm text-brand-blue text-shadow-hero mt-1">
+          <p className="text-sm text-link mt-1">
             {users.length} total user{users.length !== 1 ? 's' : ''}
           </p>
         )}
@@ -279,11 +279,11 @@ export default function AdminUsersPage() {
 
       {/* User list */}
       <AnimatedCard>
-      <div className="rounded-2xl border border-steel/20 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden">
         {fetching ? (
           <div className="animate-pulse">
             {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-steel/10 last:border-0">
+              <div key={i} className="flex gap-4 items-center px-5 py-3.5 border-b border-line last:border-0">
                 <div className="h-3 flex-1 rounded bg-steel/10" />
                 <div className="h-3 flex-1 rounded bg-steel/10" />
                 <div className="h-3 w-16 rounded bg-steel/10" />
@@ -301,7 +301,7 @@ export default function AdminUsersPage() {
         ) : (
           <>
             {/* Desktop column headers — hidden on mobile */}
-            <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_90px_100px_56px_64px_44px] gap-4 px-5 py-3 border-b border-steel/10 bg-canvas">
+            <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_90px_100px_56px_64px_44px] gap-4 px-5 py-3 border-b border-line bg-ground">
               <span className="text-xs uppercase tracking-widest text-steel">Name</span>
               <span className="text-xs uppercase tracking-widest text-steel">Email</span>
               <span className="text-xs uppercase tracking-widest text-steel">Joined</span>
@@ -311,15 +311,15 @@ export default function AdminUsersPage() {
               <span />
             </div>
 
-            <ul className="divide-y divide-steel/10">
+            <ul className="divide-y divide-line">
               {paginated.map((u) => (
-                <li key={u.id} className="hover:bg-canvas/60 transition-colors">
+                <li key={u.id} className="hover:bg-ground/60 transition-colors">
 
                   {/* Mobile card — hidden on sm+ */}
                   <div className="sm:hidden px-5 py-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-charcoal truncate">{u.display_name}</p>
+                        <p className="text-sm font-medium text-ink truncate">{u.display_name}</p>
                         <p className="text-xs text-muted truncate">{u.email}</p>
                       </div>
                       <button
@@ -336,7 +336,7 @@ export default function AdminUsersPage() {
                       <span>Active {formatDate(u.last_sign_in_at)}</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-xs text-charcoal tabular-nums">{u.total_reads} reads</span>
+                      <span className="text-xs text-ink tabular-nums">{u.total_reads} reads</span>
                       <button
                         onClick={() => setToggleTarget(u)}
                         disabled={togglingAdmin === u.id}
@@ -350,12 +350,12 @@ export default function AdminUsersPage() {
                   {/* Desktop row — hidden on mobile */}
                   <div className="hidden sm:grid sm:grid-cols-[1fr_1fr_90px_100px_56px_64px_44px] gap-4 items-center px-5 py-3.5">
                     <div className="min-w-0">
-                      <p className="text-sm text-charcoal truncate">{u.display_name}</p>
+                      <p className="text-sm text-ink truncate">{u.display_name}</p>
                     </div>
                     <span className="text-sm text-muted truncate">{u.email}</span>
                     <span className="text-sm text-muted whitespace-nowrap">{formatDate(u.created_at)}</span>
                     <span className="text-sm text-muted whitespace-nowrap">{formatDate(u.last_sign_in_at)}</span>
-                    <span className="text-sm text-charcoal tabular-nums">{u.total_reads}</span>
+                    <span className="text-sm text-ink tabular-nums">{u.total_reads}</span>
                     <button
                       onClick={() => setToggleTarget(u)}
                       disabled={togglingAdmin === u.id}
@@ -385,7 +385,7 @@ export default function AdminUsersPage() {
       {/* Pagination */}
       {!fetching && sorted.length > 0 && (
         <div className="flex items-center justify-between gap-4">
-          <p className="text-xs text-white text-shadow-hero">
+          <p className="text-xs text-ink">
             {rangeStart}–{rangeEnd} of {sorted.length} user{sorted.length !== 1 ? 's' : ''}
             {sorted.length !== users.length && <span> (filtered from {users.length})</span>}
           </p>
@@ -393,17 +393,17 @@ export default function AdminUsersPage() {
             <button
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={safePage === 0}
-              className="rounded-lg border border-steel/20 bg-white px-3 py-1.5 text-sm text-charcoal hover:bg-canvas transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm text-ink hover:bg-ground transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
               ←
             </button>
-            <span className="px-3 py-1.5 text-sm text-white tabular-nums text-shadow-hero">
+            <span className="px-3 py-1.5 text-sm text-white tabular-nums ">
               {safePage + 1} / {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
               disabled={safePage === totalPages - 1}
-              className="rounded-lg border border-steel/20 bg-white px-3 py-1.5 text-sm text-charcoal hover:bg-canvas transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="rounded-lg border border-line bg-card px-3 py-1.5 text-sm text-ink hover:bg-ground transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
             >
               →
             </button>
