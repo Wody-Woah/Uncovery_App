@@ -13,6 +13,18 @@ A mobile-first daily devotional web app and Android app built for people in reco
 - **Vercel** (hosting, manual deploy via `vercel --prod`)
 - **Resend** (transactional email)
 
+## Sign in with Apple (required by App Review while Google sign-in is offered)
+
+The login and signup pages call `supabase.auth.signInWithOAuth({ provider: 'apple' })`. To make it work:
+
+1. In the Apple Developer portal create a **Services ID** (e.g. `com.uncoverydevotional.signin`), enable *Sign In with Apple*, and add the Supabase callback `https://<project-ref>.supabase.co/auth/v1/callback` as a return URL with `uncoverydevotional.com` as the domain.
+2. Create a **Sign in with Apple key** (.p8) and note the Key ID and your Team ID.
+3. In Supabase → Authentication → Providers → Apple: paste the Services ID as *Client ID*, and generate the *Secret Key* (JWT) from the .p8, Team ID and Key ID. Supabase's provider page has the generator; the secret expires every 6 months and must be regenerated.
+4. Add `https://uncoverydevotional.com/auth/callback` (and any preview URLs) to Supabase → Authentication → URL Configuration → Redirect URLs.
+5. For the Capacitor build, also enable the native *Sign In with Apple* capability in Xcode and pass the identity token to `supabase.auth.signInWithIdToken({ provider: 'apple', token })`.
+
+Apple may return the user's name only on the first sign-in; `/auth/callback` already falls back to the email prefix for the display name.
+
 ## Distribution
 
 - **Web:** uncoverydevotional.com

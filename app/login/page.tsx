@@ -13,6 +13,16 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const [appleLoading, setAppleLoading] = useState(false)
+
+  async function handleAppleSignIn() {
+    setAppleLoading(true)
+    await supabase.auth.signInWithOAuth({
+      provider: 'apple',
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    })
+  }
+
 
   async function handleGoogleSignIn() {
     setGoogleLoading(true)
@@ -110,6 +120,16 @@ export default function LoginPage() {
             <span className="text-xs text-muted">or</span>
             <div className="flex-1 h-px bg-steel/15" />
           </div>
+
+          <button
+            type="button"
+            onClick={handleAppleSignIn}
+            disabled={appleLoading}
+            className="w-full flex items-center justify-center gap-2.5 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white hover:bg-black/90 transition-colors disabled:opacity-60"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d="M16.37 12.69c-.03-2.47 2.02-3.66 2.11-3.72-1.15-1.68-2.94-1.91-3.57-1.94-1.52-.15-2.97.9-3.74.9-.77 0-1.96-.88-3.22-.85-1.66.02-3.19.96-4.04 2.45-1.73 3-.44 7.43 1.24 9.86.82 1.19 1.8 2.52 3.08 2.47 1.24-.05 1.7-.8 3.2-.8s1.91.8 3.22.78c1.33-.02 2.17-1.21 2.98-2.4.94-1.38 1.33-2.71 1.35-2.78-.03-.01-2.59-.99-2.61-3.97zM13.92 5.42c.68-.82 1.14-1.97 1.01-3.11-.98.04-2.17.65-2.87 1.47-.63.73-1.18 1.9-1.03 3.02 1.09.08 2.21-.56 2.89-1.38z"/></svg>
+            {appleLoading ? 'Redirecting…' : 'Continue with Apple'}
+          </button>
 
           <button
             type="button"

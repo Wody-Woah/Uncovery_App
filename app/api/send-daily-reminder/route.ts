@@ -21,6 +21,14 @@ export async function GET(req: NextRequest) {
 
   const currentHour = new Date().getUTCHours()
 
+  // 6 AM Eastern: drop today's question into every group (idempotent).
+  const etHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }).format(new Date()))
+  let questionsPosted = 0
+  if (etHour === 6) {
+    const { data } = await supabase.rpc('post_daily_question', { p_group_id: null })
+    questionsPosted = typeof data === 'number' ? data : 0
+  }
+
   const { data: subscriptions, error } = await supabase
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth')
@@ -28,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!subscriptions || subscriptions.length === 0) {
-    return NextResponse.json({ sent: 0 })
+    return NextResponse.json({ sent: 0, questionsPosted })
   }
 
   const payload = JSON.stringify({
@@ -62,5 +70,5 @@ export async function GET(req: NextRequest) {
     await supabase.from('push_subscriptions').delete().in('id', staleIds)
   }
 
-  return NextResponse.json({ sent, removed: staleIds.length })
+  return NextResponse.json({ sent, removed: staleIds.length, questionsPosted })
 }

@@ -2,7 +2,7 @@ export default function TermsPage() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-12">
       <h1 className="text-3xl font-semibold text-ink mb-2">Terms of Service</h1>
-      <p className="text-sm text-muted mb-10">Last updated: April 2, 2025</p>
+      <p className="text-sm text-muted mb-10">Last updated: October 19, 2026</p>
 
       <div className="space-y-8 text-ink/85 leading-relaxed">
 
@@ -23,6 +23,12 @@ export default function TermsPage() {
             <li>Not attempt to disrupt, hack, or misuse any part of the app or its infrastructure</li>
             <li>Not use the app in any way that could harm other users</li>
           </ul>
+          <p className="mt-3">
+            We have zero tolerance for objectionable content or abusive behavior. Messages are
+            filtered automatically, any member can report or block another member, and reports
+            are reviewed within 24 hours. Accounts that post abusive, harassing, hateful, or
+            otherwise objectionable content will be removed.
+          </p>
         </section>
 
         <section>

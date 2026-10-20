@@ -1,492 +1,557 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { useParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import { getTodayET } from '@/lib/getTodayET'
-import Avatar from '@/components/Avatar'
-import AnimatedCard from '@/components/AnimatedCard'
 import { EMOJIS } from '@/lib/constants'
+import { GENERIC_QUESTION } from '@/lib/devotionUtils'
+import { findSafetyMatch } from '@/lib/safetyPhrases'
+import { useSession } from '@/components/SessionProvider'
+import Avatar from '@/components/Avatar'
+import SafetyCard from '@/components/SafetyCard'
+import { ChevronLeftIcon, SendIcon } from '@/components/icons'
 
-type Group = {
-  id: string
-  name: string
-  description: string | null
-  created_by: string
-  invite_code: string
-  is_public: boolean
-}
-
+type Group = { id: string; name: string; created_by: string; is_public: boolean }
 type Message = {
   id: string
-  user_id: string
+  user_id: string | null
   content: string
   created_at: string
   updated_at: string | null
-  display_name: string
-}
-
-type TodayDevotion = {
-  title: string
-  verse_reference: string
+  is_system: boolean
   month: number
   day: number
 }
-
+type Profile = { display_name: string | null; avatar_url: string | null }
 type ReactionCounts = Record<string, { count: number; userReacted: boolean }>
 type ReactionsMap = Record<string, ReactionCounts>
 
-function buildReactionsMap(
-  data: Array<{ message_id: string; user_id: string; emoji: string }>,
-  currentUserId: string
-): ReactionsMap {
+const PAGE_SIZE = 50
+const QUICK_EMOJIS = ['🙏', '❤️', '👍', '🕊️', '✝️', '💪']
+const REPORT_REASONS = ['Harassment', 'Spam', 'Inappropriate content', 'Harmful language', 'Other']
+
+function buildReactionsMap(rows: Array<{ message_id: string; user_id: string; emoji: string }>, uid: string): ReactionsMap {
   const map: ReactionsMap = {}
-  data.forEach(({ message_id, user_id, emoji }) => {
-    if (!map[message_id]) map[message_id] = {}
-    if (!map[message_id][emoji]) map[message_id][emoji] = { count: 0, userReacted: false }
+  rows.forEach(({ message_id, user_id, emoji }) => {
+    map[message_id] ??= {}
+    map[message_id][emoji] ??= { count: 0, userReacted: false }
     map[message_id][emoji].count++
-    if (user_id === currentUserId) map[message_id][emoji].userReacted = true
+    if (user_id === uid) map[message_id][emoji].userReacted = true
   })
   return map
+}
+
+function formatTime(iso: string) {
+  const d = new Date(iso)
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (d.toDateString() === new Date().toDateString()) return time
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${time}`
 }
 
 export default function GroupChatPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
-  const [userId, setUserId] = useState<string | null>(null)
-  const userIdRef = useRef<string | null>(null)
+  const { user } = useSession()
+  const uidRef = useRef<string | null>(null)
   const [group, setGroup] = useState<Group | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
-  const [names, setNames] = useState<Record<string, string>>({})
-  const namesRef = useRef<Record<string, string>>({})
-  const [avatars, setAvatars] = useState<Record<string, string | null>>({})
-  const avatarsRef = useRef<Record<string, string | null>>({})
+  const [profiles, setProfiles] = useState<Record<string, Profile>>({})
+  const profilesRef = useRef<Record<string, Profile>>({})
+  const [members, setMembers] = useState<string[]>([])
+  const [readToday, setReadToday] = useState<number>(0)
   const [reactions, setReactions] = useState<ReactionsMap>({})
-  const [pickerOpen, setPickerOpen] = useState<string | null>(null)
-  const [devotion, setDevotion] = useState<TodayDevotion | null>(null)
-  const [codeCopied, setCodeCopied] = useState(false)
+  const [blocked, setBlocked] = useState<Set<string>>(new Set())
+  const blockedRef = useRef<Set<string>>(new Set())
+  const [question, setQuestion] = useState<string>(GENERIC_QUESTION)
+  const [devotionTitle, setDevotionTitle] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [hasMore, setHasMore] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [sheet, setSheet] = useState<Message | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editText, setEditText] = useState('')
-  const [reportingMessage, setReportingMessage] = useState<Message | null>(null)
+  const [replyTo, setReplyTo] = useState<Message | null>(null)
+  const [reporting, setReporting] = useState<Message | null>(null)
   const [reportReason, setReportReason] = useState<string | null>(null)
   const [reportNote, setReportNote] = useState('')
-  const [reportSubmitting, setReportSubmitting] = useState(false)
-  const [reportSuccess, setReportSuccess] = useState(false)
-  const [actionMenu, setActionMenu] = useState<{ msg: Message; isOwn: boolean } | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const bottomRef = useRef<HTMLDivElement>(null)
-  const chatContainerRef = useRef<HTMLDivElement>(null)
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [reportState, setReportState] = useState<'idle' | 'sending' | 'done'>('idle')
+  const [blockTarget, setBlockTarget] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const longPress = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pressMoved = useRef(false)
   const { month, day } = getTodayET()
 
-  useEffect(() => { namesRef.current = names }, [names])
-  useEffect(() => { avatarsRef.current = avatars }, [avatars])
-  useEffect(() => { userIdRef.current = userId }, [userId])
+  useEffect(() => { profilesRef.current = profiles }, [profiles])
+  useEffect(() => { blockedRef.current = blocked }, [blocked])
 
-  const scrollToBottom = useCallback(() => {
-    const container = chatContainerRef.current
-    if (container) container.scrollTop = container.scrollHeight
+  const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2200) }
+
+  const scrollToBottom = useCallback((smooth = false) => {
+    const el = listRef.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   }, [])
 
+  async function ensureProfiles(ids: string[]) {
+    const missing = ids.filter((x) => x && !profilesRef.current[x])
+    if (!missing.length) return
+    const { data } = await supabase.from('profiles').select('id, display_name, avatar_url').in('id', missing)
+    const next = { ...profilesRef.current }
+    ;(data ?? []).forEach((p: { id: string; display_name: string | null; avatar_url: string | null }) => { next[p.id] = { display_name: p.display_name, avatar_url: p.avatar_url } })
+    profilesRef.current = next
+    setProfiles(next)
+  }
+
+  async function loadReactions(ids: string[]) {
+    if (!ids.length || !uidRef.current) return
+    const { data } = await supabase.from('group_message_reactions').select('message_id, user_id, emoji').in('message_id', ids)
+    if (data) setReactions((prev) => ({ ...prev, ...buildReactionsMap(data, uidRef.current!) }))
+  }
+
+  // Initial load
   useEffect(() => {
-    async function init() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
-      setUserId(user.id)
-      userIdRef.current = user.id
+    if (user === undefined) return
+    if (user === null) { window.location.href = '/login'; return }
+    uidRef.current = user.id
+    async function init(uid: string) {
+      const { data: membership } = await supabase.from('group_members').select('role').eq('group_id', id).eq('user_id', uid).maybeSingle()
+      if (!membership) { router.replace('/groups'); return }
 
-      const { data: membership } = await supabase
-        .from('group_members')
-        .select('role')
-        .eq('group_id', id)
-        .eq('user_id', user.id)
-        .single()
+      // Make sure today's question is in the chat, then load everything.
+      await supabase.rpc('post_daily_question', { p_group_id: id }).then(() => {}, () => {})
 
-      if (!membership) { router.push('/groups'); return }
-
-      const [groupRes, membersRes, messagesRes, devotionRes] = await Promise.all([
-        supabase.from('groups').select('id, name, description, created_by, invite_code, is_public').eq('id', id).single(),
+      const [groupRes, membersRes, msgRes, devRes, blockedRes, readRes] = await Promise.all([
+        supabase.from('groups').select('id, name, created_by, is_public').eq('id', id).maybeSingle(),
         supabase.from('group_members').select('user_id').eq('group_id', id),
-        supabase.from('group_messages').select('id, user_id, content, created_at, updated_at').eq('group_id', id).order('created_at', { ascending: false }).limit(100),
-        supabase.from('devotions').select('title, verse_reference, month, day').eq('month', month).eq('day', day).eq('published', true).single(),
+        supabase.from('group_messages').select('id, user_id, content, created_at, updated_at, is_system, month, day').eq('group_id', id).order('created_at', { ascending: false }).limit(PAGE_SIZE),
+        supabase.from('devotions').select('title, reflection_question').eq('month', month).eq('day', day).maybeSingle(),
+        supabase.from('blocked_users').select('blocked_id').eq('user_id', uid),
+        supabase.rpc('get_groups_read_today', { group_ids: [id] }),
       ])
-
-      if (!groupRes.data) { router.push('/groups'); return }
-      setGroup(groupRes.data)
-      setDevotion(devotionRes.data)
-
+      if (!groupRes.data) { router.replace('/groups'); return }
+      setGroup(groupRes.data as Group)
       const memberIds = (membersRes.data ?? []).map((m: { user_id: string }) => m.user_id)
-      const { data: profilesData } = await supabase
-        .from('profiles')
-        .select('id, display_name, avatar_url')
-        .in('id', memberIds)
+      setMembers(memberIds)
+      setReadToday(((readRes.data as { user_id: string }[] | null) ?? []).length)
+      if (devRes.data) { setDevotionTitle(devRes.data.title); if (devRes.data.reflection_question) setQuestion(devRes.data.reflection_question) }
+      const blockedSet = new Set<string>((blockedRes.data ?? []).map((b: { blocked_id: string }) => b.blocked_id))
+      setBlocked(blockedSet)
+      blockedRef.current = blockedSet
 
-      const nameMap: Record<string, string> = {}
-      const avatarMap: Record<string, string | null> = {}
-      profilesData?.forEach((p: { id: string; display_name: string; avatar_url: string | null }) => {
-        nameMap[p.id] = p.display_name ?? 'Unknown'
-        avatarMap[p.id] = p.avatar_url ?? null
-      })
-      setNames(nameMap)
-      namesRef.current = nameMap
-      setAvatars(avatarMap)
-      avatarsRef.current = avatarMap
-
-      const mapped: Message[] = (messagesRes.data ?? []).reverse().map((m: {
-        id: string; user_id: string; content: string; created_at: string; updated_at: string | null
-      }) => ({ ...m, display_name: nameMap[m.user_id] ?? 'Unknown' }))
-      setMessages(mapped)
-
-      // Load reactions for all messages
-      const messageIds = mapped.map((m) => m.id)
-      if (messageIds.length > 0) {
-        const { data: reactionsData } = await supabase
-          .from('group_message_reactions')
-          .select('message_id, user_id, emoji')
-          .in('message_id', messageIds)
-        if (reactionsData) setReactions(buildReactionsMap(reactionsData, user.id))
-      }
-
+      const page = ((msgRes.data ?? []) as Message[]).filter((m) => !m.user_id || !blockedSet.has(m.user_id)).reverse()
+      setHasMore((msgRes.data ?? []).length === PAGE_SIZE)
+      await ensureProfiles(Array.from(new Set([...memberIds, ...page.map((m) => m.user_id).filter((x): x is string => !!x)])))
+      setMessages(page)
+      await loadReactions(page.map((m) => m.id))
       setLoading(false)
 
-      // Mark all messages as read for this user
-      supabase.from('group_read_receipts').upsert(
-        { user_id: user.id, group_id: id, last_read_at: new Date().toISOString() },
-        { onConflict: 'user_id,group_id' }
-      ).then(() => {
-        window.dispatchEvent(new CustomEvent('uncovery:group-read', { detail: { groupId: id } }))
-      })
+      supabase.from('group_read_receipts').upsert({ user_id: uid, group_id: id, last_read_at: new Date().toISOString() }, { onConflict: 'user_id,group_id' })
+        .then(() => window.dispatchEvent(new CustomEvent('uncovery:group-read', { detail: { groupId: id } })))
     }
-
-    init()
+    init(user.id)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
+  }, [user, id])
 
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [])
+  useEffect(() => { if (!loading) scrollToBottom() }, [loading, scrollToBottom])
 
-  useEffect(() => {
-    if (!loading) scrollToBottom()
-  }, [loading, messages, scrollToBottom])
-
-  // Realtime: new messages + edits
+  // Realtime
   useEffect(() => {
     if (!id) return
-
     const channel = supabase
-      .channel(`group_messages_${id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'group_messages', filter: `group_id=eq.${id}` },
-        async (payload) => {
-          const msg = payload.new as { id: string; user_id: string; content: string; created_at: string; updated_at: string | null }
-          let display_name = namesRef.current[msg.user_id]
-          if (!display_name) {
-            const { data } = await supabase
-              .from('profiles')
-              .select('display_name, avatar_url')
-              .eq('id', msg.user_id)
-              .single()
-            display_name = data?.display_name || 'Unknown'
-            setNames((prev) => ({ ...prev, [msg.user_id]: display_name }))
-            setAvatars((prev) => ({ ...prev, [msg.user_id]: data?.avatar_url ?? null }))
-          }
-          setMessages((prev) => {
-            if (prev.find((m) => m.id === msg.id)) return prev
-            return [...prev, { ...msg, display_name }]
-          })
-          // User is watching — keep their receipt current
-          if (userIdRef.current) {
-            supabase.from('group_read_receipts').upsert(
-              { user_id: userIdRef.current, group_id: id, last_read_at: new Date().toISOString() },
-              { onConflict: 'user_id,group_id' }
-            ).then(() => {})
-          }
+      .channel(`chat_${id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: `group_id=eq.${id}` }, async (payload) => {
+        const m = payload.new as Message
+        if (m.user_id && blockedRef.current.has(m.user_id)) return
+        if (m.user_id) await ensureProfiles([m.user_id])
+        const el = listRef.current
+        const nearBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight < 120 : true
+        setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]))
+        if (nearBottom) setTimeout(() => scrollToBottom(true), 50)
+        if (uidRef.current) {
+          supabase.from('group_read_receipts').upsert({ user_id: uidRef.current, group_id: id, last_read_at: new Date().toISOString() }, { onConflict: 'user_id,group_id' }).then(() => {})
         }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'group_messages', filter: `group_id=eq.${id}` },
-        (payload) => {
-          const updated = payload.new as { id: string; content: string; updated_at: string | null }
-          setMessages((prev) => prev.map((m) =>
-            m.id === updated.id ? { ...m, content: updated.content, updated_at: updated.updated_at } : m
-          ))
-        }
-      )
-      .subscribe()
-
-    return () => { supabase.removeChannel(channel) }
-  }, [id])
-
-  // Realtime: reactions
-  useEffect(() => {
-    if (!id) return
-
-    const channel = supabase
-      .channel(`group_reactions_${id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'group_message_reactions' },
-        async (payload) => {
-          const message_id =
-            (payload.new as { message_id?: string })?.message_id ??
-            (payload.old as { message_id?: string })?.message_id
-          if (!message_id) return
-
-          // Re-fetch reactions for this message to get the authoritative state
-          const { data } = await supabase
-            .from('group_message_reactions')
-            .select('message_id, user_id, emoji')
-            .eq('message_id', message_id)
-
-          if (data) {
-            const uid = userIdRef.current ?? ''
-            const msgReactions: ReactionCounts = {}
-            data.forEach(({ user_id, emoji }: { user_id: string; emoji: string }) => {
-              if (!msgReactions[emoji]) msgReactions[emoji] = { count: 0, userReacted: false }
-              msgReactions[emoji].count++
-              if (user_id === uid) msgReactions[emoji].userReacted = true
-            })
-            setReactions((prev) => ({ ...prev, [message_id]: msgReactions }))
-          }
-        }
-      )
-      .subscribe()
-
-    return () => { supabase.removeChannel(channel) }
-  }, [id])
-
-  async function toggleReaction(messageId: string, emoji: string) {
-    if (!userId) return
-    const alreadyReacted = reactions[messageId]?.[emoji]?.userReacted ?? false
-
-    // Optimistic update
-    setReactions((prev) => {
-      const next = { ...prev }
-      const msgReactions = { ...(next[messageId] ?? {}) }
-      const current = msgReactions[emoji] ?? { count: 0, userReacted: false }
-      if (alreadyReacted) {
-        const newCount = current.count - 1
-        if (newCount <= 0) {
-          const { [emoji]: _, ...rest } = msgReactions
-          next[messageId] = rest
-        } else {
-          msgReactions[emoji] = { count: newCount, userReacted: false }
-          next[messageId] = msgReactions
-        }
-      } else {
-        msgReactions[emoji] = { count: current.count + 1, userReacted: true }
-        next[messageId] = msgReactions
-      }
-      return next
-    })
-
-    setPickerOpen(null)
-
-    if (alreadyReacted) {
-      await supabase
-        .from('group_message_reactions')
-        .delete()
-        .eq('message_id', messageId)
-        .eq('user_id', userId)
-        .eq('emoji', emoji)
-    } else {
-      await supabase
-        .from('group_message_reactions')
-        .insert({ message_id: messageId, user_id: userId, emoji })
-    }
-  }
-
-  function handlePressStart(msg: Message, isOwn: boolean) {
-    longPressTimer.current = setTimeout(() => {
-      setActionMenu({ msg, isOwn })
-    }, 500)
-  }
-
-  function handlePressEnd() {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current)
-      longPressTimer.current = null
-    }
-  }
-
-  async function handleEditSave(msgId: string) {
-    if (!editText.trim() || !userId) return
-    const now = new Date().toISOString()
-    const { error } = await supabase
-      .from('group_messages')
-      .update({ content: editText.trim(), updated_at: now })
-      .eq('id', msgId)
-      .eq('user_id', userId)
-    if (!error) {
-      setMessages((prev) => prev.map((m) =>
-        m.id === msgId ? { ...m, content: editText.trim(), updated_at: now } : m
-      ))
-      setEditingId(null)
-      setEditText('')
-    }
-  }
-
-  async function handleDeleteMessage(msgId: string) {
-    if (!userId) return
-    await supabase.from('group_messages').delete().eq('id', msgId).eq('user_id', userId)
-    setMessages((prev) => prev.filter((m) => m.id !== msgId))
-    setActionMenu(null)
-    setConfirmDelete(false)
-  }
-
-  async function handleSend(e: React.FormEvent) {
-    e.preventDefault()
-    if (!text.trim() || !userId || sending) return
-    setSending(true)
-    setPickerOpen(null)
-    const { data } = await supabase.from('group_messages').insert({
-      group_id: id, user_id: userId, content: text.trim(), month, day,
-    }).select('id, user_id, content, created_at').single()
-    if (data) {
-      setMessages((prev) => {
-        if (prev.find((m) => m.id === data.id)) return prev
-        return [...prev, { ...data, updated_at: null, display_name: names[userId] ?? 'You' }]
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'group_messages', filter: `group_id=eq.${id}` }, (payload) => {
+        const u = payload.new as Message
+        setMessages((prev) => prev.map((m) => (m.id === u.id ? { ...m, content: u.content, updated_at: u.updated_at } : m)))
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'group_messages' }, (payload) => {
+        const d = payload.old as { id: string }
+        setMessages((prev) => prev.filter((m) => m.id !== d.id))
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_message_reactions' }, async (payload) => {
+        const mid = (payload.new as { message_id?: string })?.message_id ?? (payload.old as { message_id?: string })?.message_id
+        if (!mid || !uidRef.current) return
+        const { data } = await supabase.from('group_message_reactions').select('message_id, user_id, emoji').eq('message_id', mid)
+        setReactions((prev) => ({ ...prev, [mid]: buildReactionsMap(data ?? [], uidRef.current!)[mid] ?? {} }))
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [id, scrollToBottom])
+
+  // Cursor pagination on scroll-up
+  async function loadOlder() {
+    if (loadingMore || !hasMore || messages.length === 0) return
+    setLoadingMore(true)
+    const el = listRef.current
+    const prevHeight = el?.scrollHeight ?? 0
+    const oldest = messages[0].created_at
+    const { data } = await supabase
+      .from('group_messages')
+      .select('id, user_id, content, created_at, updated_at, is_system, month, day')
+      .eq('group_id', id)
+      .lt('created_at', oldest)
+      .order('created_at', { ascending: false })
+      .limit(PAGE_SIZE)
+    const page = ((data ?? []) as Message[]).filter((m) => !m.user_id || !blocked.has(m.user_id)).reverse()
+    setHasMore((data ?? []).length === PAGE_SIZE)
+    await ensureProfiles(page.map((m) => m.user_id).filter((x): x is string => !!x))
+    setMessages((prev) => [...page, ...prev])
+    await loadReactions(page.map((m) => m.id))
+    requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - prevHeight })
+    setLoadingMore(false)
+  }
+
+  function onListScroll() {
+    const el = listRef.current
+    if (el && el.scrollTop < 80) loadOlder()
+  }
+
+  // Composer
+  function autoGrow() {
+    const ta = textareaRef.current
+    if (!ta) return
+    ta.style.height = 'auto'
+    ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`
+  }
+
+  async function send() {
+    if (!user || !text.trim() || sending) return
+    setSending(true)
+    setSendError(null)
+    const quote = replyTo ? `> ${replyTo.is_system ? 'Today’s question' : (profiles[replyTo.user_id ?? '']?.display_name ?? 'Someone').split(' ')[0]}: ${replyTo.content.replace(/\n+/g, ' ').slice(0, 140)}\n\n` : ''
+    const { data, error } = await supabase
+      .from('group_messages')
+      .insert({ group_id: id, user_id: user.id, content: quote + text.trim(), month, day })
+      .select('id, user_id, content, created_at, updated_at, is_system, month, day')
+      .single()
+    if (error) {
+      setSendError(error.message.includes('UNCOVERY_BLOCKED_TERM')
+        ? 'That message includes language we don’t allow here. Edit it and try again.'
+        : 'Could not send. Check your connection and try again.')
+    } else if (data) {
+      setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data as Message]))
+      setText('')
+      setReplyTo(null)
+      requestAnimationFrame(() => { autoGrow(); scrollToBottom(true) })
     }
-    setText('')
     setSending(false)
   }
 
-  async function handleReport(msg: Message) {
-    if (!userId || reportSubmitting || !reportReason) return
-    setReportSubmitting(true)
-    await supabase.from('group_reports').insert({
-      group_id: id,
-      reporter_user_id: userId,
-      reported_user_id: msg.user_id,
-      message_id: msg.id,
-      message_content: msg.content,
-      reason: reportReason,
-      reason_note: reportNote.trim() || null,
-      status: 'pending',
-    })
-    setReportSubmitting(false)
-    setReportSuccess(true)
-    setTimeout(() => {
-      setReportingMessage(null)
-      setReportSuccess(false)
-      setReportReason(null)
-      setReportNote('')
-    }, 2000)
+  function onComposerKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey && !coarse) { e.preventDefault(); send() }
   }
 
-  function formatTime(ts: string) {
-    const date = new Date(ts)
-    const now = new Date()
-    const isToday = date.toDateString() === now.toDateString()
-    const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    if (isToday) return `Today, ${time}`
-    const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    return `${dateStr}, ${time}`
+  // Reactions
+  async function toggleReaction(messageId: string, emoji: string) {
+    if (!user) return
+    const already = reactions[messageId]?.[emoji]?.userReacted ?? false
+    setReactions((prev) => {
+      const next = { ...prev }
+      const r = { ...(next[messageId] ?? {}) }
+      const cur = r[emoji] ?? { count: 0, userReacted: false }
+      if (already) {
+        if (cur.count - 1 <= 0) delete r[emoji]
+        else r[emoji] = { count: cur.count - 1, userReacted: false }
+      } else {
+        r[emoji] = { count: cur.count + 1, userReacted: true }
+      }
+      next[messageId] = r
+      return next
+    })
+    setSheet(null)
+    if (already) await supabase.from('group_message_reactions').delete().eq('message_id', messageId).eq('user_id', user.id).eq('emoji', emoji)
+    else await supabase.from('group_message_reactions').insert({ message_id: messageId, user_id: user.id, emoji })
   }
+
+  // Long press
+  function pressStart(m: Message) {
+    if (m.is_system) return
+    pressMoved.current = false
+    longPress.current = setTimeout(() => { if (!pressMoved.current) { setSheet(m); setConfirmDelete(false) } }, 450)
+  }
+  function pressEnd() { if (longPress.current) { clearTimeout(longPress.current); longPress.current = null } }
+
+  async function saveEdit(mid: string) {
+    if (!user || !editText.trim()) return
+    const now = new Date().toISOString()
+    const { error } = await supabase.from('group_messages').update({ content: editText.trim(), updated_at: now }).eq('id', mid).eq('user_id', user.id)
+    if (!error) setMessages((prev) => prev.map((m) => (m.id === mid ? { ...m, content: editText.trim(), updated_at: now } : m)))
+    setEditingId(null)
+  }
+
+  async function deleteMessage(mid: string) {
+    if (!user) return
+    await supabase.from('group_messages').delete().eq('id', mid)
+    setMessages((prev) => prev.filter((m) => m.id !== mid))
+    setSheet(null)
+    setConfirmDelete(false)
+  }
+
+  async function copyMessage(m: Message) {
+    try { await navigator.clipboard.writeText(m.content); showToast('Copied') } catch {}
+    setSheet(null)
+  }
+
+  async function submitReport() {
+    if (!user || !reporting || !reportReason) return
+    setReportState('sending')
+    await supabase.from('group_reports').insert({
+      group_id: id, reporter_user_id: user.id, reported_user_id: reporting.user_id, message_id: reporting.id,
+      message_content: reporting.content, reason: reportReason, reason_note: reportNote.trim() || null, status: 'pending',
+    })
+    setReportState('done')
+    setTimeout(() => { setReporting(null); setReportReason(null); setReportNote(''); setReportState('idle') }, 1800)
+  }
+
+  async function blockUser(targetId: string) {
+    if (!user) return
+    await supabase.from('blocked_users').insert({ user_id: user.id, blocked_id: targetId })
+    const next = new Set(blocked); next.add(targetId)
+    setBlocked(next)
+    blockedRef.current = next
+    setMessages((prev) => prev.filter((m) => m.user_id !== targetId))
+    setBlockTarget(null)
+    setSheet(null)
+    showToast('Blocked. You won’t see their messages.')
+  }
+
+  const safetyMatch = useMemo(() => findSafetyMatch(text), [text])
+  const todaysQuestion = messages.filter((m) => m.is_system && m.month === month && m.day === day).pop()
+  const nameOf = (uid: string | null) => (uid ? profiles[uid]?.display_name ?? 'Member' : 'Uncovery')
+  const firstName = (uid: string | null) => nameOf(uid).split(' ')[0]
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-4">
-        <div className="rounded-2xl h-12 bg-white/20 animate-pulse" />
-        <div className="rounded-2xl min-h-[100px] bg-white/20 animate-pulse" />
-        <div className="rounded-2xl border border-steel/15 bg-white shadow-sm overflow-hidden animate-pulse">
-          <div className="p-4 min-h-[300px] space-y-4">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className={`flex gap-2 ${i % 2 === 0 ? 'flex-row' : 'flex-row-reverse'}`}>
-                <div className="h-8 w-8 rounded-full bg-steel/10 shrink-0 self-end" />
-                <div className={`h-12 w-2/3 rounded-2xl bg-steel/10 ${i % 2 === 0 ? 'rounded-bl-sm' : 'rounded-br-sm'}`} />
-              </div>
-            ))}
-          </div>
-          <div className="border-t border-steel/10 p-3 flex gap-2">
-            <div className="h-10 flex-1 rounded-lg bg-steel/10" />
-            <div className="h-10 w-16 rounded-lg bg-steel/10" />
-          </div>
-        </div>
+      <div className="flex h-[100dvh] flex-col bg-ground">
+        <div className="flex items-center gap-2.5 border-b border-line bg-nav px-3 pb-2.5 safe-top animate-pulse"><div className="h-10 w-10 rounded-xl bg-card" /><div className="flex-1 space-y-1.5"><div className="h-4 w-32 rounded bg-card" /><div className="h-3 w-40 rounded bg-card" /></div></div>
+        <div className="flex-1 space-y-3 p-4 animate-pulse"><div className="h-16 rounded-[14px] bg-card" />{[0, 1, 2].map((i) => <div key={i} className={`h-14 w-2/3 rounded-2xl bg-card ${i % 2 ? 'ml-auto' : ''}`} />)}</div>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Report modal */}
-      {reportingMessage && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-charcoal/50 px-4 pt-24"
-          onClick={() => { setReportingMessage(null); setReportSuccess(false); setReportReason(null); setReportNote('') }}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl border border-steel/20 bg-white p-6 shadow-xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {reportSuccess ? (
-              <div className="text-center py-2 space-y-1">
-                <p className="text-sm font-semibold text-charcoal">Report submitted</p>
-                <p className="text-xs text-muted">Thank you. We&apos;ll review this message.</p>
+    <div className="relative flex h-[100dvh] flex-col bg-ground text-ink">
+      {/* Sticky header */}
+      <div className="flex items-center gap-2.5 border-b border-line bg-nav px-3 pb-2.5 pt-[max(54px,env(safe-area-inset-top))]">
+        <Link href="/groups" aria-label="Back to groups" className="flex h-10 w-10 items-center justify-center rounded-xl text-ink"><ChevronLeftIcon /></Link>
+        <Link href={`/groups/${id}/members`} className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[15px] font-semibold">{group?.name}</span>
+          <span className="text-xs font-medium text-link">{readToday} of {members.length} read today · {members.length} {members.length === 1 ? 'member' : 'members'}</span>
+        </Link>
+        <Link href={`/groups/${id}/members`} aria-label="Members" className="flex h-10 items-center">
+          {members.slice(0, 3).map((uid, i) => (
+            <span key={uid} className={`rounded-full border-2 border-nav ${i > 0 ? '-ml-2' : ''}`}>
+              <Avatar avatarUrl={profiles[uid]?.avatar_url} displayName={profiles[uid]?.display_name} size="xs" />
+            </span>
+          ))}
+        </Link>
+      </div>
+
+      {/* Messages */}
+      <div ref={listRef} onScroll={onListScroll} className="flex-1 overflow-y-auto px-4 pb-3 pt-3">
+        <div className="mx-auto flex max-w-reading flex-col gap-3">
+          {/* Daily question, pinned */}
+          <div className="sticky top-0 z-10 flex flex-col gap-1 rounded-[14px] bg-navy px-3.5 py-3 text-white shadow-md">
+            <span className="text-[10px] font-semibold uppercase tracking-[.12em] text-white/65">Today&apos;s question{devotionTitle ? ` · ${devotionTitle}` : ''}</span>
+            <p className="font-display text-[14.5px] leading-[1.4]">{todaysQuestion?.content ?? question}</p>
+          </div>
+
+          {loadingMore && <p className="text-center text-xs text-muted">Loading earlier messages…</p>}
+          {!hasMore && messages.length > 0 && <p className="text-center text-[11px] text-muted">This is the beginning of the group.</p>}
+
+          {messages.length === 0 && (
+            <div className="flex flex-col items-center gap-1.5 py-10 text-center">
+              <p className="text-sm font-medium">Be the first to share</p>
+              <p className="max-w-[240px] text-xs leading-relaxed text-muted">What did today&apos;s devotion stir in you? Your reflection might be exactly what someone else needs to hear.</p>
+            </div>
+          )}
+
+          {messages.map((m) => {
+            if (m.is_system) {
+              if (m.month === month && m.day === day) return null // already pinned at the top
+              return (
+                <div key={m.id} className="mx-auto max-w-[90%] rounded-xl border border-line bg-card px-3 py-2 text-center">
+                  <span className="text-[10px] font-semibold uppercase tracking-[.12em] text-muted">Question · {new Date(m.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                  <p className="font-display text-[13.5px] leading-[1.4] text-ink">{m.content}</p>
+                </div>
+              )
+            }
+            const own = m.user_id === user?.id
+            const r = reactions[m.id] ?? {}
+            const hasReactions = Object.keys(r).length > 0
+            const lines = m.content.split('\n')
+            const quoted = lines[0].startsWith('> ') ? lines[0].slice(2) : null
+            const body = quoted ? lines.slice(1).join('\n').trim() : m.content
+            return (
+              <div key={m.id} className={`flex items-end gap-2 ${own ? 'flex-row-reverse' : ''}`}>
+                {!own && <span className="mb-5 shrink-0"><Avatar avatarUrl={profiles[m.user_id ?? '']?.avatar_url} displayName={nameOf(m.user_id)} size="xs" /></span>}
+                <div className={`flex max-w-[78%] flex-col gap-[3px] ${own ? 'items-end' : 'items-start'}`}>
+                  <span className="px-1 text-[11px] text-muted">{own ? 'You' : firstName(m.user_id)} · {formatTime(m.created_at)}{m.updated_at ? ' · edited' : ''}</span>
+                  {editingId === m.id ? (
+                    <div className="w-full space-y-2">
+                      <textarea value={editText} onChange={(e) => setEditText(e.target.value)} autoFocus rows={3} className="w-full resize-none rounded-xl border border-line-strong bg-card px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30" />
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => setEditingId(null)} className="h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold">Cancel</button>
+                        <button onClick={() => saveEdit(m.id)} className="h-9 rounded-lg bg-steel px-3 text-xs font-semibold text-white">Save</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={`select-none whitespace-pre-wrap px-[13px] py-2.5 text-[14.5px] leading-[1.45] ${own ? 'rounded-[16px_16px_4px_16px] bg-steel text-white' : 'rounded-[16px_16px_16px_4px] border border-line bg-card text-ink'} ${sheet?.id === m.id ? 'ring-2 ring-accent/40' : ''}`}
+                      onTouchStart={() => pressStart(m)}
+                      onTouchMove={() => { pressMoved.current = true; pressEnd() }}
+                      onTouchEnd={pressEnd}
+                      onMouseDown={() => pressStart(m)}
+                      onMouseUp={pressEnd}
+                      onMouseLeave={pressEnd}
+                      onContextMenu={(e) => { e.preventDefault(); setSheet(m) }}
+                    >
+                      {quoted && <span className={`mb-1.5 block border-l-2 pl-2 text-xs ${own ? 'border-white/40 text-white/80' : 'border-line-strong text-muted'}`}>{quoted}</span>}
+                      {body}
+                    </div>
+                  )}
+                  {hasReactions && (
+                    <div className="flex flex-wrap gap-1 px-1">
+                      {Object.entries(r).map(([emoji, { count, userReacted }]) => (
+                        <button key={emoji} onClick={() => toggleReaction(m.id, emoji)} className={`rounded-full border px-2 py-0.5 text-xs ${userReacted ? 'border-accent/50 bg-accent/10 font-semibold text-ink' : 'border-line-strong bg-card text-ink'}`}>{emoji} {count}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Composer */}
+      <div className="border-t border-line bg-nav px-3 pb-[max(28px,env(safe-area-inset-bottom))] pt-2.5">
+        <div className="mx-auto flex max-w-reading flex-col gap-2">
+          {safetyMatch && <SafetyCard match={safetyMatch} compact />}
+          {replyTo && (
+            <div className="flex items-center gap-2 rounded-xl border border-line bg-card px-3 py-2 text-xs">
+              <span className="min-w-0 flex-1 truncate text-muted">Replying to <strong className="text-ink">{replyTo.is_system ? 'today’s question' : firstName(replyTo.user_id)}</strong>: {replyTo.content.replace(/\n+/g, ' ')}</span>
+              <button onClick={() => setReplyTo(null)} className="text-muted">×</button>
+            </div>
+          )}
+          {sendError && <p className="rounded-xl bg-sunrise/15 px-3 py-2 text-xs text-ink">{sendError}</p>}
+          <div className="flex items-end gap-2">
+            <label htmlFor="msg" className="sr-only">Message</label>
+            <textarea
+              id="msg"
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              onChange={(e) => { setText(e.target.value); setSendError(null); autoGrow() }}
+              onKeyDown={onComposerKey}
+              placeholder="Share your thoughts…"
+              className="min-h-[44px] flex-1 resize-none rounded-[14px] border border-line-strong bg-card px-3.5 py-3 text-[14.5px] leading-[1.4] text-ink placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-accent/30"
+            />
+            <button onClick={send} disabled={sending || !text.trim()} aria-label="Send" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-steel text-white disabled:opacity-50"><SendIcon /></button>
+          </div>
+        </div>
+      </div>
+
+      {/* Long-press sheet */}
+      {sheet && (
+        <div className="absolute inset-0 z-30 flex flex-col justify-end bg-[rgba(20,28,40,.35)] px-3 pb-6" onClick={() => { setSheet(null); setConfirmDelete(false) }}>
+          <div className="mx-auto w-full max-w-reading" onClick={(e) => e.stopPropagation()}>
+            <div className="overflow-hidden rounded-[18px] bg-card shadow-[0_16px_40px_rgba(0,0,0,.3)]">
+              <div className="flex justify-around border-b border-line px-2.5 py-3 text-[22px]">
+                {QUICK_EMOJIS.map((e) => <button key={e} onClick={() => toggleReaction(sheet.id, e)} className="rounded-lg px-1">{e}</button>)}
+                <details className="relative self-center">
+                  <summary className="cursor-pointer list-none text-sm text-muted">more</summary>
+                  <div className="absolute bottom-8 right-0 grid w-56 grid-cols-6 gap-1 rounded-xl border border-line bg-card p-2 text-xl shadow-lg">
+                    {EMOJIS.map((e) => <button key={e} onClick={() => toggleReaction(sheet.id, e)} className="rounded-lg py-1">{e}</button>)}
+                  </div>
+                </details>
+              </div>
+              {confirmDelete ? (
+                <>
+                  <p className="border-b border-line px-[18px] py-[15px] text-[15px] font-medium">Delete this message?</p>
+                  <button onClick={() => deleteMessage(sheet.id)} className="w-full border-b border-line px-[18px] py-[15px] text-left text-[15px] font-medium text-[#B3382C]">Delete</button>
+                  <button onClick={() => setConfirmDelete(false)} className="w-full px-[18px] py-[15px] text-left text-[15px] font-medium">Back</button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => { setReplyTo(sheet); setSheet(null); textareaRef.current?.focus() }} className="w-full border-b border-line px-[18px] py-[15px] text-left text-[15px] font-medium">Reply</button>
+                  <button onClick={() => copyMessage(sheet)} className="w-full border-b border-line px-[18px] py-[15px] text-left text-[15px] font-medium">Copy</button>
+                  {sheet.user_id === user?.id ? (
+                    <>
+                      <button onClick={() => { setEditingId(sheet.id); setEditText(sheet.content); setSheet(null) }} className="w-full border-b border-line px-[18px] py-[15px] text-left text-[15px] font-medium">Edit</button>
+                      <button onClick={() => setConfirmDelete(true)} className="w-full px-[18px] py-[15px] text-left text-[15px] font-medium text-[#B3382C]">Delete</button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => { setReporting(sheet); setSheet(null) }} className="w-full border-b border-line px-[18px] py-[15px] text-left text-[15px] font-medium text-[#B3382C]">Report message</button>
+                      <button onClick={() => setBlockTarget(sheet.user_id)} className="w-full px-[18px] py-[15px] text-left text-[15px] font-medium text-[#B3382C]">Block {firstName(sheet.user_id)}</button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+            <button onClick={() => { setSheet(null); setConfirmDelete(false) }} className="mt-2 h-[50px] w-full rounded-[18px] bg-card text-[15px] font-semibold shadow-[0_16px_40px_rgba(0,0,0,.3)]">Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {/* Block confirm */}
+      {blockTarget && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 px-4" onClick={() => setBlockTarget(null)}>
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-card p-6" onClick={(e) => e.stopPropagation()}>
+            <div>
+              <h2 className="text-base font-semibold">Block {nameOf(blockTarget)}?</h2>
+              <p className="mt-1 text-sm text-muted">You won&apos;t see their messages anywhere in the app. They are not told. You can unblock them in Settings → Blocked people.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={() => blockUser(blockTarget)} className="rounded-lg bg-[#B3382C] px-4 py-2 text-sm font-medium text-white">Block</button>
+              <button onClick={() => setBlockTarget(null)} className="text-sm text-muted">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Report modal */}
+      {reporting && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/50 px-4" onClick={() => { setReporting(null); setReportReason(null); setReportNote('') }}>
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-line bg-card p-6" onClick={(e) => e.stopPropagation()}>
+            {reportState === 'done' ? (
+              <div className="py-2 text-center"><p className="text-sm font-semibold">Report submitted</p><p className="mt-1 text-xs text-muted">Thank you. We review every report within 24 hours.</p></div>
             ) : (
               <>
                 <div>
-                  <h2 className="text-base font-semibold text-charcoal">Report this message?</h2>
-                  <p className="text-xs text-muted mt-1">From {reportingMessage.display_name}</p>
-                  <p className="text-sm text-charcoal/70 mt-2 bg-canvas rounded-lg px-3 py-2 line-clamp-2 italic">
-                    &ldquo;{reportingMessage.content}&rdquo;
-                  </p>
+                  <h2 className="text-base font-semibold">Report this message?</h2>
+                  <p className="mt-2 line-clamp-2 rounded-lg bg-ground px-3 py-2 text-sm italic text-muted">&ldquo;{reporting.content}&rdquo;</p>
                 </div>
-
-                {/* Reason categories */}
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-charcoal">Why are you reporting this?</p>
-                  {['Harassment', 'Spam', 'Inappropriate content', 'Harmful language', 'Other'].map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => setReportReason(r)}
-                      className={`w-full text-left rounded-lg border px-3 py-2.5 text-sm transition-colors ${
-                        reportReason === r
-                          ? 'border-steel bg-steel/8 text-charcoal font-medium'
-                          : 'border-steel/20 text-charcoal hover:bg-canvas'
-                      }`}
-                    >
-                      {r}
-                    </button>
+                  {REPORT_REASONS.map((r) => (
+                    <button key={r} onClick={() => setReportReason(r)} className={`w-full rounded-lg border px-3 py-2.5 text-left text-sm ${reportReason === r ? 'border-accent bg-accent/10 font-medium' : 'border-line-strong'}`}>{r}</button>
                   ))}
                 </div>
-
-                {/* Optional note */}
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-charcoal">Additional context <span className="text-muted font-normal">(optional)</span></p>
-                  <textarea
-                    value={reportNote}
-                    onChange={(e) => setReportNote(e.target.value)}
-                    placeholder="Anything else we should know…"
-                    rows={2}
-                    className="w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2 text-sm text-charcoal placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30 resize-none"
-                  />
-                </div>
-
+                <textarea value={reportNote} onChange={(e) => setReportNote(e.target.value)} placeholder="Anything else we should know (optional)" rows={2} className="w-full resize-none rounded-lg border border-line-strong bg-ground px-3 py-2 text-sm text-ink focus:outline-none" />
                 <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => handleReport(reportingMessage)}
-                    disabled={reportSubmitting || !reportReason}
-                    className="rounded-lg bg-sunrise px-4 py-2 text-white text-sm font-medium hover:bg-sunrise/90 transition-colors disabled:opacity-50"
-                  >
-                    {reportSubmitting ? 'Submitting…' : 'Submit Report'}
-                  </button>
-                  <button
-                    onClick={() => { setReportingMessage(null); setReportReason(null); setReportNote('') }}
-                    className="text-sm text-muted hover:text-charcoal transition-colors"
-                  >
-                    Cancel
-                  </button>
+                  <button onClick={submitReport} disabled={!reportReason || reportState === 'sending'} className="rounded-lg bg-sunrise px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{reportState === 'sending' ? 'Submitting…' : 'Submit report'}</button>
+                  <button onClick={() => { setReporting(null); setReportReason(null); setReportNote('') }} className="text-sm text-muted">Cancel</button>
                 </div>
               </>
             )}
@@ -494,291 +559,7 @@ export default function GroupChatPage() {
         </div>
       )}
 
-      {/* Long-press action sheet */}
-      {actionMenu && (
-        <div
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-charcoal/40 px-4 pb-6"
-          onClick={() => { setActionMenu(null); setConfirmDelete(false) }}
-        >
-          <div
-            className="w-full max-w-sm space-y-2"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="rounded-2xl border border-steel/15 bg-white shadow-xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-steel/10">
-                <p className="text-xs text-muted text-center line-clamp-1 italic">&ldquo;{actionMenu.msg.content}&rdquo;</p>
-              </div>
-
-              {confirmDelete ? (
-                <>
-                  <p className="px-5 py-4 text-sm font-medium text-charcoal border-b border-steel/10">Delete this message?</p>
-                  <button
-                    onClick={() => handleDeleteMessage(actionMenu.msg.id)}
-                    className="w-full px-5 py-4 text-sm font-medium text-sunrise hover:bg-canvas transition-colors border-b border-steel/10 text-left"
-                  >
-                    Delete
-                  </button>
-                  <button
-                    onClick={() => setConfirmDelete(false)}
-                    className="w-full px-5 py-4 text-sm font-medium text-charcoal hover:bg-canvas transition-colors text-left"
-                  >
-                    Back
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={() => { setPickerOpen(actionMenu.msg.id); setActionMenu(null) }}
-                    className="w-full px-5 py-4 text-sm font-medium text-charcoal hover:bg-canvas transition-colors border-b border-steel/10 text-left"
-                  >
-                    React
-                  </button>
-                  {actionMenu.isOwn ? (
-                    <>
-                      <button
-                        onClick={() => { setEditingId(actionMenu.msg.id); setEditText(actionMenu.msg.content); setActionMenu(null) }}
-                        className="w-full px-5 py-4 text-sm font-medium text-charcoal hover:bg-canvas transition-colors border-b border-steel/10 text-left"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => setConfirmDelete(true)}
-                        className="w-full px-5 py-4 text-sm font-medium text-sunrise hover:bg-canvas transition-colors text-left"
-                      >
-                        Delete
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      onClick={() => { setReportingMessage(actionMenu.msg); setActionMenu(null) }}
-                      className="w-full px-5 py-4 text-sm font-medium text-sunrise hover:bg-canvas transition-colors text-left"
-                    >
-                      Report
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-            <button
-              onClick={() => { setActionMenu(null); setConfirmDelete(false) }}
-              className="w-full rounded-2xl bg-white border border-steel/15 py-4 text-sm font-semibold text-charcoal hover:bg-canvas transition-colors shadow-xl"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Header — sticky so group name is always visible */}
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#1e3a52] to-steel px-4 py-3 shadow-md">
-        <h1 className="text-base font-semibold text-white flex-1 text-center">{group?.name}</h1>
-        <Link href={`/groups/${id}/members`} className="shrink-0 rounded-lg bg-white/15 border border-white/25 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors whitespace-nowrap">
-          Members →
-        </Link>
-      </div>
-
-      {/* Invite card — shown to the creator for private groups only */}
-      {userId === group?.created_by && !group?.is_public && (
-        <AnimatedCard delay={0}>
-        <div className="rounded-2xl border border-steel/30 bg-white p-5 shadow-sm space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-steel/10">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="text-steel">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <line x1="19" y1="8" x2="19" y2="14" />
-                <line x1="22" y1="11" x2="16" y2="11" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-charcoal">Invite people to your group</p>
-              <p className="text-xs text-muted mt-0.5">Share this code with anyone you&apos;d like to invite.</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-xl bg-canvas border border-steel/15 px-4 py-3">
-            <p className="font-mono text-xl font-semibold text-charcoal tracking-[0.2em] flex-1">
-              {group?.invite_code}
-            </p>
-            <button
-              onClick={async () => {
-                if (!group?.invite_code) return
-                await navigator.clipboard.writeText(group.invite_code)
-                setCodeCopied(true)
-                setTimeout(() => setCodeCopied(false), 2000)
-              }}
-              className="rounded-lg bg-steel px-4 py-2 text-sm font-medium text-white hover:bg-steel/90 transition-colors min-w-[80px]"
-            >
-              {codeCopied ? 'Copied!' : 'Copy'}
-            </button>
-          </div>
-        </div>
-        </AnimatedCard>
-      )}
-
-      {/* Today's devotion pin */}
-      {devotion && (
-        <AnimatedCard delay={0.08}>
-        <Link
-          href={`/today?from=group&groupId=${id}`}
-          className="relative rounded-2xl overflow-hidden shadow-sm block min-h-[100px]"
-          style={{ willChange: 'transform' }}
-        >
-          <Image
-            src={supabase.storage.from('themes').getPublicUrl(`month-${String(month).padStart(2, '0')}.jpg`).data.publicUrl}
-            alt=""
-            fill
-            sizes="(max-width: 700px) 100vw, 700px"
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/40 to-black/70" />
-          <div className="relative z-10 p-4">
-            <p className="text-xs uppercase tracking-widest text-white mb-1">Today&apos;s Devotion</p>
-            <p className="font-medium text-white text-sm">{devotion.title}</p>
-            <p className="text-xs text-white/80 mt-0.5">{devotion.verse_reference}</p>
-          </div>
-        </Link>
-        </AnimatedCard>
-      )}
-
-      {/* Chat */}
-      <AnimatedCard delay={0.16}>
-      <div className="rounded-2xl border border-steel/15 bg-white shadow-sm overflow-hidden">
-        <div ref={chatContainerRef} className="p-4 space-y-4 min-h-[300px] max-h-[50vh] overflow-y-auto">
-          {messages.length === 0 ? (
-            <div className="flex flex-col items-center text-center py-8 space-y-2">
-              <p className="text-charcoal font-medium text-sm">Be the first to share</p>
-              <p className="text-muted text-xs leading-relaxed max-w-[240px]">
-                What did today&apos;s devotion stir in you? Your reflection might be exactly what someone else needs to hear.
-              </p>
-            </div>
-          ) : (
-            messages.map((msg) => {
-              const msgReactions = reactions[msg.id] ?? {}
-              const hasReactions = Object.keys(msgReactions).length > 0
-              const isOwn = msg.user_id === userId
-
-              return (
-                <div key={msg.id} className={`flex gap-2 ${isOwn ? 'flex-row-reverse' : 'flex-row'} items-end`}>
-                  {!isOwn && (
-                    <div className="shrink-0 self-end mb-5">
-                      <Avatar avatarUrl={avatars[msg.user_id]} displayName={msg.display_name} size="sm" />
-                    </div>
-                  )}
-                  <div className={`flex flex-col gap-0.5 max-w-[75%] ${isOwn ? 'items-end' : 'items-start'}`}>
-                    <p className="text-xs text-muted px-1">
-                      {isOwn ? 'You' : msg.display_name} · {formatTime(msg.created_at)}
-                      {msg.updated_at && <span className="ml-1 italic">(edited)</span>}
-                    </p>
-
-                    {/* Edit mode */}
-                    {editingId === msg.id ? (
-                      <div className="w-full space-y-2">
-                        <textarea
-                          value={editText}
-                          onChange={(e) => setEditText(e.target.value)}
-                          autoFocus
-                          rows={3}
-                          className="w-full rounded-xl border border-steel/30 bg-canvas px-3 py-2 text-sm text-charcoal focus:outline-none focus:ring-2 focus:ring-steel/30 resize-none"
-                        />
-                        <div className="flex gap-2 justify-end">
-                          <button
-                            onClick={() => { setEditingId(null); setEditText('') }}
-                            className="rounded-lg border border-steel/20 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-canvas transition-colors"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            onClick={() => handleEditSave(msg.id)}
-                            disabled={!editText.trim()}
-                            className="rounded-lg bg-steel px-3 py-1.5 text-xs font-medium text-white hover:bg-steel/90 transition-colors disabled:opacity-50"
-                          >
-                            Save
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                    <div
-                      className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed select-none cursor-pointer active:opacity-80 touch-pan-y ${
-                        isOwn ? 'bg-steel text-white rounded-br-sm' : 'bg-canvas text-charcoal rounded-bl-sm'
-                      }`}
-                      onTouchStart={() => handlePressStart(msg, isOwn)}
-                      onTouchEnd={handlePressEnd}
-                      onTouchMove={handlePressEnd}
-                      onMouseDown={() => handlePressStart(msg, isOwn)}
-                      onMouseUp={handlePressEnd}
-                      onMouseLeave={handlePressEnd}
-                      onContextMenu={(e) => e.preventDefault()}
-                    >
-                      {msg.content}
-                    </div>
-                    )}
-
-                    {/* Reactions */}
-                    <div className="flex flex-wrap items-center gap-1 px-1 mt-0.5">
-                      {hasReactions && Object.entries(msgReactions).map(([emoji, { count, userReacted }]) => (
-                        <button
-                          key={emoji}
-                          onClick={() => toggleReaction(msg.id, emoji)}
-                          className={`flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs border transition-colors ${
-                            userReacted
-                              ? 'bg-steel/10 border-steel/30 text-steel font-medium'
-                              : 'bg-white border-steel/15 text-charcoal hover:bg-canvas'
-                          }`}
-                        >
-                          {emoji} {count}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Emoji picker */}
-                    {pickerOpen === msg.id && (
-                      <div className="grid grid-cols-7 gap-1 p-2 rounded-xl border border-steel/15 bg-white shadow-lg mt-1">
-                        {EMOJIS.map((e) => (
-                          <button
-                            key={e}
-                            onClick={() => toggleReaction(msg.id, e)}
-                            className="text-lg flex items-center justify-center py-1.5 rounded-lg hover:bg-canvas transition-colors"
-                          >
-                            {e}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                  </div>
-                </div>
-              )
-            })
-          )}
-          <div ref={bottomRef} />
-        </div>
-
-        <form onSubmit={handleSend} className="border-t border-steel/10 p-3 flex gap-2">
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Share your thoughts…"
-            className="flex-1 rounded-lg border border-steel/20 bg-canvas px-3 py-2 text-sm text-charcoal placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-steel/30"
-          />
-          <button
-            type="submit"
-            disabled={sending || !text.trim()}
-            className="rounded-lg bg-steel px-4 py-2 text-sm font-medium text-white hover:bg-steel/90 transition-colors disabled:opacity-50"
-          >
-            Send
-          </button>
-        </form>
-      </div>
-      </AnimatedCard>
-
-      {/* Back to Groups — full width at the bottom */}
-      <Link
-        href="/groups"
-        className="block w-full rounded-xl border border-white/20 bg-white/15 px-4 py-3 text-center text-sm font-medium text-white hover:bg-white/25 transition-colors backdrop-blur-sm"
-      >
-        ← Back to Groups
-      </Link>
+      {toast && <div className="absolute bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#2B2A28] px-4 py-2 text-xs font-semibold text-white shadow-lg">{toast}</div>}
     </div>
   )
 }

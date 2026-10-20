@@ -20,6 +20,7 @@ type Group = {
   name: string
   invite_code: string
   created_by: string
+  is_public: boolean
 }
 
 export default function MembersPage() {
@@ -35,6 +36,8 @@ export default function MembersPage() {
   const [deleting, setDeleting] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{ type: 'remove' | 'ban'; member: Member } | null>(null)
   const [actioning, setActioning] = useState(false)
+  const [codeCopied, setCodeCopied] = useState(false)
+  const [blocked, setBlocked] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     async function init() {
@@ -42,12 +45,14 @@ export default function MembersPage() {
       if (!user) { router.push('/login'); return }
       setUserId(user.id)
 
-      const [groupRes, membersRes, adminRes] = await Promise.all([
-        supabase.from('groups').select('id, name, invite_code, created_by').eq('id', id).single(),
+      const [groupRes, blockedRes, membersRes, adminRes] = await Promise.all([
+        supabase.from('groups').select('id, name, invite_code, created_by, is_public').eq('id', id).single(),
+        supabase.from('blocked_users').select('blocked_id').eq('user_id', user.id),
         supabase.from('group_members').select('user_id, role').eq('group_id', id),
         supabase.from('admins').select('user_id').eq('user_id', user.id).maybeSingle(),
       ])
       setIsAdmin(!!adminRes.data)
+      setBlocked(new Set((blockedRes.data ?? []).map((b: { blocked_id: string }) => b.blocked_id)))
 
       if (!groupRes.data) { router.push('/groups'); return }
       setGroup(groupRes.data)
@@ -113,6 +118,20 @@ export default function MembersPage() {
     setActioning(true)
     await supabase.from('group_bans').delete().eq('group_id', id).eq('user_id', member.user_id)
     setActioning(false)
+  }
+
+  async function toggleBlock(member: Member) {
+    if (!userId) return
+    const next = new Set(blocked)
+    if (next.has(member.user_id)) {
+      next.delete(member.user_id)
+      setBlocked(next)
+      await supabase.from('blocked_users').delete().eq('user_id', userId).eq('blocked_id', member.user_id)
+    } else {
+      next.add(member.user_id)
+      setBlocked(next)
+      await supabase.from('blocked_users').insert({ user_id: userId, blocked_id: member.user_id })
+    }
   }
 
   async function handleLeave() {
@@ -244,6 +263,31 @@ export default function MembersPage() {
         <h1 className="font-display text-[26px] font-semibold text-ink mt-1">Members</h1>
       </div>
 
+      {/* Invite card — private groups only */}
+      {group && !group.is_public && (
+        <AnimatedCard>
+          <div className="rounded-2xl border border-line bg-card p-5 space-y-3">
+            <div>
+              <p className="text-sm font-semibold text-ink">Invite people to this group</p>
+              <p className="text-xs text-muted mt-0.5">Share this code. Anyone with it can join from Groups → + → Join with a code.</p>
+            </div>
+            <div className="flex items-center gap-3 rounded-xl bg-ground border border-line px-4 py-3">
+              <p className="font-mono text-xl font-semibold text-ink tracking-[0.2em] flex-1">{group.invite_code}</p>
+              <button
+                onClick={async () => {
+                  await navigator.clipboard.writeText(group.invite_code)
+                  setCodeCopied(true)
+                  setTimeout(() => setCodeCopied(false), 2000)
+                }}
+                className="rounded-lg bg-steel px-4 py-2 text-sm font-medium text-white hover:bg-steel/90 transition-colors min-w-[80px]"
+              >
+                {codeCopied ? 'Copied!' : 'Copy'}
+              </button>
+            </div>
+          </div>
+        </AnimatedCard>
+      )}
+
       {/* Member list */}
       <AnimatedCard>
         <div className="rounded-2xl border border-line bg-card shadow-sm overflow-hidden">
@@ -268,6 +312,14 @@ export default function MembersPage() {
                 <div className="flex items-center gap-2 shrink-0">
                   {m.role === 'admin' && (
                     <span className="text-xs text-steel bg-steel/10 rounded-full px-2.5 py-0.5">Admin</span>
+                  )}
+                  {m.user_id !== userId && (
+                    <button
+                      onClick={() => toggleBlock(m)}
+                      className={`text-xs px-2 py-1 rounded-lg transition-colors ${blocked.has(m.user_id) ? 'text-link hover:bg-ground' : 'text-muted hover:text-ink hover:bg-ground'}`}
+                    >
+                      {blocked.has(m.user_id) ? 'Unblock' : 'Block'}
+                    </button>
                   )}
                   {canModerate && m.user_id !== userId && (
                     <>

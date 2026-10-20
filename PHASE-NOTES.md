@@ -68,3 +68,38 @@ passed `npm run build` and `next lint` before its commit.
 - No test account exists, so none of the signed-in screens were checked in a browser. Verification was code-level plus `npm run build` and lint. Please create a test account (or share one) and I will walk every screen at 390px in both themes.
 - `get_groups_read_today` and the new columns need the migration before the home screen's group row and grace days work; the UI degrades quietly without them.
 - Web Speech voices vary by device; "Listen" uses the system default voice.
+
+---
+
+## Phase 2 — Groups and compliance
+
+### What changed
+
+**Group list (`/groups`, A-Groups board)**
+- Left-aligned Lora heading, "+" button opening a sheet (Create a group / Join with a code), navy "Today's question" banner, group cards with last message + unread badge and a footer row of "N of M read today's devotion" avatars (or "Nobody has read yet today. Be the first."), Open Community card with member count and Join, safety line at the bottom. Community rules now include the zero-tolerance sentence.
+
+**Full-screen chat (`/groups/[id]`, One-Chat board)**
+- Sticky header: back, group name, "N of M read today · M members", stacked member avatars → members page.
+- Today's question is pinned under the header and is also a real system message in the chat (`group_messages.is_system = true`, no author). `post_daily_question()` is called on first open of a group (idempotent, one per group per ET day) and by the hourly cron at 6 AM ET for every group.
+- Messages fill the height; composer is an auto-growing textarea with a send button (Enter sends on desktop only). Cursor pagination on scroll-up, 50 per page. Reactions row under each bubble.
+- Long-press (or right-click) opens the sheet from the board: quick emoji row with "more", then Reply / Copy / Edit / Delete (own) or Reply / Copy / Report message / Block <name> (others). Reply quotes the message above your text.
+- The safety matcher runs on the composer and shows the safety card above it to the author only; sending is never blocked.
+- The invite card moved from the chat body to `/groups/[id]/members` (private groups only). Members page also gets a Block / Unblock button per member.
+
+**Compliance**
+- `blocked_users` table + RLS. Blocked people's messages are hidden client-side and by a *restrictive* RLS policy on `group_messages`, so they are filtered for every query. `/settings/blocked` lists and unblocks.
+- `blocked_terms` table (seeded, admin-editable) + a `BEFORE INSERT` trigger on `group_messages`. A rejected message shows "That message includes language we don't allow here. Edit it and try again." inline; nothing is sent.
+- `delete_my_account()` security-definer RPC removes everything the person created (groups they made pass to the longest-standing member, or are deleted when empty) and then the auth user. `/delete-account` is a real confirm flow (type DELETE), signs out, and keeps the email fallback for people who cannot sign in.
+- "Continue with Apple" above Google on login and signup via `supabase.auth.signInWithOAuth({ provider: 'apple' })`, black Apple-HIG button. Setup steps are in `README.md`.
+- Terms of service section 2 now carries the zero-tolerance clause; signup password minimum raised to 8 to match the profile page.
+
+### What you must do manually
+1. Run `supabase/migrations/0002_phase2_groups_compliance.sql` after 0001.
+2. Configure the Apple provider in Supabase (README → "Sign in with Apple"). Until then the button returns a provider error.
+3. Review the seed `blocked_terms` list; add or remove rows in the SQL editor (matching is whole-word, case-insensitive).
+4. The cron route (`/api/send-daily-reminder`) now also posts the daily question at 6 AM ET; no Vercel change needed since it already runs hourly.
+5. `group_messages.user_id` is now nullable (system messages). The existing SELECT/INSERT policies were not changed; if your INSERT policy is `auth.uid() = user_id` it keeps working because `post_daily_question()` is security definer.
+
+### Not verified
+- Chat, blocking, the filter trigger and account deletion need a signed-in session and the migration; verified at code level only.
+- `delete_my_account()` assumes the FKs listed in `docs/DB_SCHEMA.md`; if a table has a FK without `on delete cascade` that I did not list, the delete raises and nothing is removed (the function is one transaction). Run it once on a throwaway account.
