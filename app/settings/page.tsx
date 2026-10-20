@@ -60,7 +60,7 @@ export default function SettingsPage() {
     setLockOn(isLockEnabled())
     async function load() {
       const [pRes, partnersRes] = await Promise.all([
-        supabase.from('profiles').select('reminder_hour, evening_checkin_hour, missed_day_nudge').eq('id', userId).maybeSingle(),
+        supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
         supabase.from('profile_partners').select('partner_id').eq('user_id', userId),
       ])
       if (pRes.data) {

@@ -9,10 +9,8 @@ export type UserFlags = {
   notif_prompt_seen: boolean
 }
 
-const COLUMNS = 'has_seen_welcome, has_seen_onboarding, shown_streak_milestones, shown_clean_milestones, read_update_ids, notif_prompt_seen'
-
 export async function getUserFlags(userId: string): Promise<UserFlags | null> {
-  const { data } = await supabase.from('user_flags').select(COLUMNS).eq('user_id', userId).maybeSingle()
+  const { data } = await supabase.from('user_flags').select('*').eq('user_id', userId).maybeSingle()
   return (data as UserFlags | null) ?? null
 }
 

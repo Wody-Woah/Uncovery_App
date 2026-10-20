@@ -57,7 +57,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     async function pull(userId: string) {
-      const { data } = await supabase.from('profiles').select('theme_mode').eq('id', userId).maybeSingle()
+      const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
       const m = data?.theme_mode
       if (!cancelled && (m === 'clock' || m === 'light' || m === 'dark')) {
         setModeState(m)

@@ -54,10 +54,11 @@ export function computeCleanBreakdown(cleanDate: string, today: string = getLoca
   return { years, months, weeks, days: days - weeks * 7, rawDays: days }
 }
 
-/** 1-based day of the year for a month/day pair (leap-year calendar so Feb 29 fits). */
+/** 1-based day of the year on the book's 365-day calendar (Feb 29 counts as day 60). */
 export function dayOfYear(month: number, day: number): number {
-  const start = Date.UTC(2024, 0, 1)
-  const d = Date.UTC(2024, month - 1, day)
+  if (month === 2 && day === 29) return 60
+  const start = Date.UTC(2025, 0, 1)
+  const d = Date.UTC(2025, month - 1, day)
   return Math.round((d - start) / 86_400_000) + 1
 }
 

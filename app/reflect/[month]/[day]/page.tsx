@@ -51,10 +51,10 @@ export default function ReflectPage() {
     async function load() {
       try {
         const [devRes, readsRes, memberRes, profileRes, flags] = await Promise.all([
-          supabase.from('devotions').select('title, prayer, reflection_question').eq('month', month).eq('day', day).maybeSingle(),
+          supabase.from('devotions').select('*').eq('month', month).eq('day', day).maybeSingle(),
           supabase.from('devotion_reads').select('read_on').eq('user_id', userId).order('read_on', { ascending: false }).limit(800),
           supabase.from('group_members').select('group_id').eq('user_id', userId),
-          supabase.from('profiles').select('grace_days_used').eq('id', userId).maybeSingle(),
+          supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
           getUserFlags(userId),
         ])
         if (devRes.data) {
@@ -185,7 +185,7 @@ export default function ReflectPage() {
             </span>
             <span className="text-[12.5px] text-white/70">
               {isToday
-                ? `Personal best is ${Math.max(best, streak)} days. Tomorrow’s reading is ready at 6 AM.`
+                ? `Personal best is ${Math.max(best, streak)} ${Math.max(best, streak) === 1 ? 'day' : 'days'}. Tomorrow’s reading is ready at 6 AM.`
                 : title ? `“${title}” is now part of your year.` : 'Another page in the book.'}
             </span>
           </span>

@@ -33,7 +33,7 @@ export default function OnboardingPage() {
     async function init(userId: string) {
       const [{ data: flags }, { data: profile }] = await Promise.all([
         supabase.from('user_flags').select('has_seen_onboarding').eq('user_id', userId).maybeSingle(),
-        supabase.from('profiles').select('display_name, clean_date, intent, reminder_hour').eq('id', userId).maybeSingle(),
+        supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
       ])
       if (flags?.has_seen_onboarding) { window.location.href = '/today'; return }
       if (profile?.display_name) setDisplayName(profile.display_name)

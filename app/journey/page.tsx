@@ -47,7 +47,7 @@ export default function JourneyPage() {
           supabase.from('devotions').select('*', { count: 'exact', head: true }).eq('published', true),
           supabase.from('devotion_notes').select('*', { count: 'exact', head: true }).eq('user_id', userId),
           supabase.from('group_members').select('*', { count: 'exact', head: true }).eq('user_id', userId),
-          supabase.from('profiles').select('clean_date, daily_spend, streak_freezes, grace_days_used').eq('id', userId).maybeSingle(),
+          supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
         ])
         const rows = (readsRes.data ?? []) as { read_on: string; month: number; day: number }[]
         setReads(rows.map((r) => r.read_on))
@@ -153,10 +153,10 @@ export default function JourneyPage() {
                 {CLEAN_BADGES.map((b) => {
                   const hit = daysClean >= b.days
                   return (
-                    <span key={b.days} className={`flex h-7 w-7 items-center justify-center rounded-full text-[9px] font-bold ${hit ? 'bg-gold text-[#1E2A3A]' : 'border-[1.5px] border-dashed border-white/50 text-white/70'}`}>{b.label}</span>
+                    <span key={b.days} className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${hit ? 'bg-gold text-[#1E2A3A]' : 'border-[1.5px] border-dashed border-white/50 text-white/70'}`}>{b.label}</span>
                   )
                 })}
-                {next && <span className="ml-auto text-[11px] font-semibold text-gold">{next.daysAway} {next.daysAway === 1 ? 'day' : 'days'} to {next.label}</span>}
+                {next && <span className="ml-auto shrink-0 whitespace-nowrap text-[10.5px] font-semibold text-gold">{next.daysAway} {next.daysAway === 1 ? 'day' : 'days'} to {next.label}</span>}
               </div>
             </div>
           </Link>

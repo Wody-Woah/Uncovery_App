@@ -43,9 +43,6 @@ const SessionContext = createContext<SessionContextValue>({
   refreshUnread: async () => {},
 })
 
-const PROFILE_COLUMNS =
-  'id, display_name, avatar_url, bio, clean_date, intent, theme_mode, daily_spend, streak_freezes, grace_days_used, grace_awarded_on, reminder_hour, evening_checkin_hour, missed_day_nudge'
-
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -56,7 +53,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async (userId: string) => {
     const [profileRes, adminRes] = await Promise.all([
-      supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
+      supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
       supabase.from('admins').select('user_id').eq('user_id', userId).maybeSingle(),
     ])
     if (profileRes.data) setProfile(profileRes.data as Profile)

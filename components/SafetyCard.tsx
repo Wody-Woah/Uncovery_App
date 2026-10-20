@@ -64,7 +64,7 @@ export default function SafetyCard({ match, compact = false }: { match: SafetyMa
   return (
     <div className="flex flex-col gap-3 rounded-[18px] border-2 border-gold bg-[#F7F1E6] p-[18px] text-[#1E2A3A] shadow-[0_18px_44px_rgba(0,0,0,.3)]">
       <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy text-gold"><HeartIcon /></span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1E3A52] text-gold"><HeartIcon /></span>
         <span className="font-display text-[19px] font-semibold leading-[1.2]">You&apos;re still here. That counts.</span>
       </div>
       <p className="text-sm leading-[1.5] text-[#3C4A58]">
@@ -77,12 +77,12 @@ export default function SafetyCard({ match, compact = false }: { match: SafetyMa
           <PhoneIcon />Call or text 988
         </a>
         <div className="grid grid-cols-2 gap-2">
-          <a href="sms:741741&body=HOME" className="flex h-[46px] items-center justify-center rounded-xl bg-navy text-center text-[13px] font-semibold text-white">Text HOME to 741741</a>
+          <a href="sms:741741&body=HOME" className="flex h-[46px] items-center justify-center rounded-xl bg-[#1E3A52] text-center text-[13px] font-semibold text-white">Text HOME to 741741</a>
           <button
             type="button"
             onClick={tellPartners}
             disabled={told === 'sending' || told === 'sent'}
-            className="flex h-[46px] items-center justify-center rounded-xl border border-navy/30 bg-white px-2 text-center text-[13px] font-semibold text-navy disabled:opacity-70"
+            className="flex h-[46px] items-center justify-center rounded-xl border border-[#1E3A52]/30 bg-white px-2 text-center text-[13px] font-semibold text-[#1E3A52] disabled:opacity-70"
           >
             {told === 'sent' ? 'Partners told' : told === 'sending' ? 'Sending…' : told === 'none' ? 'No partners yet' : partnerLabel}
           </button>

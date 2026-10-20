@@ -58,7 +58,7 @@ export default function ProfilePage() {
     if (user === undefined) return
     if (user === null) { window.location.href = '/login'; return }
     setEmail(user.email ?? null)
-    supabase.from('profiles').select('display_name, bio, avatar_url, intent, clean_date, daily_spend').eq('id', user.id).maybeSingle().then(({ data }) => {
+    supabase.from('profiles').select('*').eq('id', user.id).maybeSingle().then(({ data }) => {
       if (data) {
         setDisplayName(data.display_name ?? '')
         setBio(data.bio ?? '')
@@ -228,7 +228,7 @@ export default function ProfilePage() {
           <label className={label}>What brings you here <Saved k="intent" /></label>
           <div className="grid grid-cols-2 gap-2">
             {INTENTS.map(([v, l]) => (
-              <button key={v} onClick={() => { setIntent(v); patch({ intent: v }, 'intent') }} className={`h-11 rounded-xl text-[13px] ${intent === v ? 'border-2 border-accent bg-accent/10 font-semibold text-ink' : 'border border-line-strong font-medium text-ink'}`}>{l}</button>
+              <button key={v} onClick={() => { setIntent(v); patch({ intent: v }, 'intent') }} className={`min-h-[44px] rounded-xl px-2 py-2 text-[12.5px] leading-tight ${intent === v ? 'border-2 border-accent bg-accent/10 font-semibold text-ink' : 'border border-line-strong font-medium text-ink'}`}>{l}</button>
             ))}
           </div>
         </div>

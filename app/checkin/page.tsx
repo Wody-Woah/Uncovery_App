@@ -34,6 +34,7 @@ function CheckInInner() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [offerReset, setOfferReset] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const today = getLocalDateString()
   const inRecovery = !!profile?.clean_date || profile?.intent === 'recovery' || !profile?.intent
 
@@ -88,11 +89,18 @@ function CheckInInner() {
   async function save(resetClean = false) {
     if (!user || mood === null || saving) return
     setSaving(true)
-    await supabase.from('check_ins').upsert({
+    setSaveError(null)
+    const { error } = await supabase.from('check_ins').upsert({
       user_id: user.id, checkin_date: today,
       stayed_clean: inRecovery ? stayedClean : null,
       mood, gratitude: gratitude.trim() || null, note: note.trim() || null,
     }, { onConflict: 'user_id,checkin_date' })
+    if (error) {
+      setSaveError('Could not save tonight\u2019s check-in. Check your connection and try again.')
+      setSaving(false)
+      setOfferReset(false)
+      return
+    }
     if (resetClean) {
       await supabase.from('profiles').update({ clean_date: today, show_clean_date_card: true, updated_at: new Date().toISOString() }).eq('id', user.id)
       await supabase.from('user_flags').upsert({ user_id: user.id, shown_clean_milestones: [] }, { onConflict: 'user_id' })
@@ -200,6 +208,7 @@ function CheckInInner() {
           )}
         </div>
 
+        {saveError && <p className="mt-3 rounded-xl bg-sunrise/15 px-3 py-2 text-xs text-ink">{saveError}</p>}
         {safetyMatch ? (
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <button onClick={closeDay} disabled={!canSave || saving} className="h-[50px] rounded-[14px] border border-line-strong bg-card text-sm font-semibold disabled:opacity-50">{saving ? 'Saving…' : 'Save and close'}</button>

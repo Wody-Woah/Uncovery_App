@@ -74,7 +74,7 @@ export default function GroupsPage() {
   async function fetchLastMessages(uid: string, groupIds: string[]) {
     const results = await Promise.all(
       groupIds.map((gid) =>
-        supabase.from('group_messages').select('group_id, content, created_at, user_id, is_system').eq('group_id', gid).order('created_at', { ascending: false }).limit(1).maybeSingle()
+        supabase.from('group_messages').select('*').eq('group_id', gid).order('created_at', { ascending: false }).limit(1).maybeSingle()
       )
     )
     const messages = results.map((r) => r.data).filter((m): m is NonNullable<typeof m> => !!m)

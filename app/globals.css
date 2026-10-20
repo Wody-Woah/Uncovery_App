@@ -38,7 +38,7 @@
   --c-ink: 242 238 232;      /* #F2EEE8 */
   --c-muted: 143 163 186;    /* #8FA3BA */
   --c-steel: 95 127 150;     /* keep for filled buttons */
-  --c-navy: 30 58 82;
+  --c-navy: 42 74 106;       /* #2A4A6A, lifted so navy cards read as raised on the night ground */
   --c-sunrise: 231 154 127;  /* #E79A7F, lifted for dark */
   --c-gold: 224 179 90;
   --c-accent: 224 179 90;    /* gold */

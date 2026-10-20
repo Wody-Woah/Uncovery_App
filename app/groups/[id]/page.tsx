@@ -132,7 +132,7 @@ export default function GroupChatPage() {
       const [groupRes, membersRes, msgRes, devRes, blockedRes, readRes] = await Promise.all([
         supabase.from('groups').select('id, name, created_by, is_public').eq('id', id).maybeSingle(),
         supabase.from('group_members').select('user_id').eq('group_id', id),
-        supabase.from('group_messages').select('id, user_id, content, created_at, updated_at, is_system, month, day').eq('group_id', id).order('created_at', { ascending: false }).limit(PAGE_SIZE),
+        supabase.from('group_messages').select('*').eq('group_id', id).order('created_at', { ascending: false }).limit(PAGE_SIZE),
         supabase.from('devotions').select('title, reflection_question').eq('month', month).eq('day', day).maybeSingle(),
         supabase.from('blocked_users').select('blocked_id').eq('user_id', uid),
         supabase.rpc('get_groups_read_today', { group_ids: [id] }),
@@ -207,7 +207,7 @@ export default function GroupChatPage() {
     const oldest = messages[0].created_at
     const { data } = await supabase
       .from('group_messages')
-      .select('id, user_id, content, created_at, updated_at, is_system, month, day')
+      .select('*')
       .eq('group_id', id)
       .lt('created_at', oldest)
       .order('created_at', { ascending: false })
@@ -242,7 +242,7 @@ export default function GroupChatPage() {
     const { data, error } = await supabase
       .from('group_messages')
       .insert({ group_id: id, user_id: user.id, content: quote + text.trim(), month, day })
-      .select('id, user_id, content, created_at, updated_at, is_system, month, day')
+      .select('*')
       .single()
     if (error) {
       setSendError(error.message.includes('UNCOVERY_BLOCKED_TERM')

@@ -19,7 +19,6 @@ export function isFullScreenRoute(pathname: string): boolean {
   if (pathname === '/checkin' || pathname.startsWith('/checkin/')) return true
   if (pathname.startsWith('/milestone')) return true
   if (pathname === '/onboarding') return true
-  if (pathname === '/welcome') return true
   if (pathname === '/auth/callback') return true
   return false
 }

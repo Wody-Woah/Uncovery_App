@@ -154,5 +154,16 @@ passed `npm run build` and `next lint` before its commit.
 
 - Three commits on `claude/one-app-redesign-789ec8`, nothing pushed, nothing deployed, `dev` and `main` untouched.
 - `npm run build` and lint pass on the final commit.
-- Checked in a browser at 390px: `/login` in both themes (photo background, forced-light card). Every signed-in screen was built against the boards but not opened in a browser. Give me a test account (or the OK to create one on the live project) and I will walk the whole app at 390px in both themes and fix what I find.
 - Migrations: run 0001, 0002, 0003 in order (`supabase/migrations/README.md`). Apple provider: `README.md`.
+
+## Browser verification (October 19, 2026, evening)
+
+With your OK (relayed by the other session) I created a test account on the local build. It lives on the **live Supabase project**: `uncovery.test+review@example.com`, password in `.env.local` (`TEST_ACCOUNT_PASSWORD`, git-ignored). It confirmed its own email through the admin API because confirmation mail cannot reach example.com. It owns one private group, "Review test group", with one message, one journal entry and one read of October 19. Delete the user from Supabase → Authentication when you are done; the group and data cascade.
+
+Walked at 375×812 in **both** themes (Settings → Light / Dark): welcome, the four onboarding steps, `/today/read` (progress bar, mark-as-read, Reflect buttons), `/reflect` (safety card appears inline on a matching phrase, journal save, saved state), `/today` morning and evening layouts, streak milestone overlay, `/journey`, `/browse`, `/groups`, `/groups/new`, `/groups/[id]` (send, long-press sheet via right-click, pinned question), members page with invite card, `/journal`, `/settings`, `/profile`, `/support` (breathing circle), `/checkin` (slip → "A slip is a day, not a verdict" offer), `/milestone/30`, `/login` and `/signup` on the hero photo.
+
+Fixed from the walk: welcome page back inside the padded auth layout; day-of-year on a 365-day calendar (Oct 19 = Day 292); Reflect no longer loses the prayer when `reflection_question` is missing; "1 days" plural; Journey milestone label no longer wraps at 375px; dark-theme navy lifted to `#2A4A6A` so navy cards and the big primary buttons read as raised on the night ground; check-in shows an error instead of a false "day closed" when the save fails; intent buttons wrap on narrow screens; every profile / user_flags / group_messages read uses `select('*')` so the app degrades quietly before the migrations run.
+
+**Still needs the migrations to show up:** theme mode persisting across devices, intent/clean-date/reminder fields from onboarding (the app shows them from local state but the 400s in the console are the missing columns), grace days, "N of M read today" (the RPC), the daily question as a real system message, blocking, the content filter, accountability partners, partner alerts, check-in saving and history, milestone peer quotes, support verses from the table (the built-in fallback verses show instead), server-side milestone memory (the Day 1 streak overlay will repeat on each load until `shown_streak_milestones` exists), and account deletion.
+
+Not exercised: Listen (no speech voices in the test browser), share image / `navigator.share`, push subscription (no Push API in the test browser), Apple and Google OAuth, the Open Community join (left alone on purpose), realtime from a second member, cursor pagination with more than 50 messages.

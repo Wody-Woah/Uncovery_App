@@ -79,7 +79,7 @@ export default function TodayHomePage() {
           supabase.from('devotions').select('title, verse_reference, body, month, day').eq('month', month).eq('day', day).eq('published', true).maybeSingle(),
           supabase.from('month_themes').select('theme_title').eq('month', month).maybeSingle(),
           supabase.from('devotion_reads').select('read_on').eq('user_id', userId).order('read_on', { ascending: false }).limit(800),
-          supabase.from('profiles').select('clean_date, streak_freezes, grace_days_used, grace_awarded_on').eq('id', userId).maybeSingle(),
+          supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
           supabase.from('group_members').select('group_id').eq('user_id', userId),
           supabase.from('author_updates').select('id, title').eq('published', true).order('pinned', { ascending: false }).order('published_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         ])
@@ -234,7 +234,7 @@ export default function TodayHomePage() {
     <Link href="/today/read" className="flex items-center gap-3 rounded-2xl bg-[#F7F1E6] px-3.5 py-3 text-[#1E3A52]">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1E3A52]/10 text-[#1E3A52]"><CheckIcon /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold truncate">Read {evening ? 'this morning' : 'today'} · {devotion.title}</span>
+        <span className="text-sm font-semibold truncate">Read today · {devotion.title}</span>
         <span className="text-xs text-[#5F7F96]">Read it again, or revisit your note</span>
       </span>
       <ChevronRightIcon className="text-[#5F7F96] shrink-0" />

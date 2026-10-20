@@ -55,7 +55,7 @@ export default function NewGroupPage() {
 
   return (
     <div className="space-y-4">
-      <div className="text-center space-y-1">
+      <div className="space-y-1">
         <h1 className="font-display text-[26px] font-semibold text-ink">Create a Group</h1>
         <p className="text-sm text-muted">
           You&apos;ll get an invite code to share after creating.
