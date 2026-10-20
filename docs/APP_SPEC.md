@@ -1,249 +1,114 @@
-# The Uncovery Devotional — App Specification (Current)
+# The Uncovery Devotional — App Specification (one-app redesign)
 
 ## Goal
-A mobile-first web app (PWA) and Android app for The Uncovery Devotional book by George A. Wood and Brit Eaton. Designed for people in recovery, faith, and spiritual growth. Feels calm, personal, and readable — like a premium Bible app.
+A mobile-first daily devotional for The Uncovery Devotional by George A. Wood and Brit Eaton,
+built for people in recovery, their families, and anyone rebuilding faith. One app, two palettes
+(morning light, night dark), the book at the center, small groups as a core feature, and a
+recovery layer (support, evening check-in, grace days, milestones, accountability partners).
+Free, no subscription; the support tools are never paywalled.
 
 ---
 
 ## Tech Stack
-- Next.js 14 (App Router, `'use client'` pages)
-- TypeScript
-- Tailwind CSS (custom color palette)
-- Supabase (Auth + PostgreSQL + Realtime)
-- Framer Motion (animations on welcome page)
-- Vercel (hosting, manual deploy via `vercel --prod`)
-- Resend (transactional email)
-- @dnd-kit (drag-to-reorder dashboard cards)
-
----
+- Next.js 14 (App Router, all pages `'use client'`)
+- TypeScript, Tailwind CSS (CSS-variable tokens, see `docs/UI_STYLE.md`)
+- Supabase (Auth + PostgreSQL + Realtime + Storage)
+- Framer Motion (card entrances, welcome page)
+- Vercel (hosting; hourly cron for reminders and the daily question)
+- Web Push for the PWA; APNs through the Capacitor shell later
 
 ## Distribution
-- Web: uncoverydevotional.com
-- Android: Google Play Store (TWA via PWABuilder), package `com.uncoverydevotional.twa`
-- iOS: Add to Home Screen via Safari (PWA)
+- Web / PWA: uncoverydevotional.com
+- iOS: App Store via a Capacitor wrapper (separate project). `window.Capacitor` hides web-only UI.
 
 ---
 
-## Pages / Routes
+## Routes
 
-### Public
-- `/` — redirects to `/today` if logged in, `/login` if not
-- `/login` — email/password login
-- `/signup` — first name, last name, email, password, confirm password
-- `/privacy` — privacy policy
-- `/terms` — terms of service
-- `/delete-account` — account deletion request page
+### Public / auth (hero photo background)
+- `/` — resolves the session, then `/today` or `/login`
+- `/login`, `/signup` — email/password, Continue with Apple, Continue with Google
+- `/forgot-password`, `/reset-password`, `/auth/callback`
+- `/welcome` — George's letter, first login only → `/onboarding`
+- `/privacy`, `/terms` (section 2 carries the zero-tolerance clause), `/delete-account`
 
-### Authenticated
-- `/welcome` — shown once on first login (author message + book cover)
-- `/dashboard` — streak stats, today's devotion preview, author updates, drag-reorderable cards
-- `/today` — today's full devotion (auto-marks as read when scrolled to bottom)
-- `/browse` — browse devotions by month/day
-- `/devotion/[month]/[day]` — full devotion detail page
-- `/bookmarks` — saved devotions
-- `/journal` — private journal entries
-- `/profile` — edit display name, bio, avatar, clean date, change password
-- `/settings` — dashboard card visibility toggles, notifications, PWA install, legal links
-- `/groups` — list of user's small groups + open community discovery
-- `/groups/new` — create a new group
-- `/groups/join` — join a group via invite code
-- `/groups/[id]` — group chat with realtime messages, emoji reactions, long-press actions
-- `/groups/[id]/members` — members list, invite code, leave/delete group, remove/ban members
-- `/updates/[id]` — full author update detail page
-- `/search` — search devotions by keyword (title, verse, body)
-- `/book` — "Get the Book" page with book cover image and Amazon purchase link
+### Today tab
+- `/today` — Home. Date eyebrow + greeting by time of day; Today hero card (month theme photo, title, verse, read time, "Read today's devotion"); streak and days-clean tiles; "Having a hard moment?" strip; group activity row (who read today, last message, unread); From George with New badge. After 7 PM the evening check-in card leads and the reading becomes the "Read this morning" paper card. Streak milestone overlay; clean-time milestone redirects to `/milestone/[days]`.
+- `/today/read` — today's reading (counts toward the streak)
+- `/devotion/[month]/[day]` — any day's reading (same `DevotionReader`)
+- `/reflect/[month]/[day]` — after reading: completion banner, prayer, today's question, journal textarea, share with group, next steps, one-time reminder ask
+- `/dashboard` — redirects to `/today`
+
+### Journey tab
+- `/journey` — clean-time card (badges, next milestone, optional money saved), streak card with grace days and week dots, days read this year / perfect weeks / check-ins in a row, through-the-book bar, badges grid
+- `/browse` — calendar with read / saved / journaled dots
+- `/milestone/[days]` — clean-time milestone: share card (PNG), peer quote, Tell my group, Keep going
+
+### Groups tab
+- `/groups` — today's question banner, group cards ("N of M read today's devotion"), Open Community, "+" (create / join)
+- `/groups/[id]` — full-screen chat: sticky header, pinned daily question (system message), paginated messages, reactions, long-press sheet (emoji · Reply · Copy · Edit/Delete or Report/Block), auto-growing composer, safety card for the author
+- `/groups/[id]/members` — members, invite code (private groups), Block/Unblock, Remove/Ban for moderators, leave/delete
+- `/groups/new`, `/groups/join`
+
+### Journal tab
+- `/journal` — entries seeded with today's question, highlights, edit/delete, links to check-ins and bookmarks; PIN lock when enabled
+- `/checkin` — evening check-in: stayed clean (Yes / I slipped), 5-point mood, gratitude, optional note; safety card on worrying words; a slip offers (never forces) a clean-date reset
+- `/checkin/history` — 30-day mood grid and past check-ins
+- `/bookmarks`
+
+### More tab
+- `/settings` — profile header, Appearance (Follow the clock / Light / Dark, text size), Reminders (morning time, evening time, missed-day nudge, push toggle), Accountability partners, Privacy and account (PIN/Face ID lock, Blocked people, Delete my account), From George / the book / bookmarks / search / privacy / terms / admin / contact / sign out, Install (web only)
+- `/profile` — edit photo, name, bio, intent, clean date, daily spend, password
+- `/settings/blocked`, `/updates`, `/updates/[id]`, `/book`, `/search`, `/support`
+
+### Support (any time)
+- `/support` — "You're still here. That counts." Breathe for 60 seconds (animated, vibration), Read a verse (from `support_verses`), Tell my accountability partners (push), 20-minute timer with a check-in at the end, crisis block (988, SAMHSA, disclaimer)
 
 ### Admin
-- `/admin` — admin dashboard with cards linking to sub-pages
-- `/admin/devotions` — list all devotions
-- `/admin/devotions/new` — create devotion
-- `/admin/devotions/[id]/edit` — edit devotion
-- `/admin/updates` — manage author updates (create, publish, pin, edit)
-- `/admin/users` — search, sort, paginate, delete users, toggle admin role
+- `/admin`, `/admin/devotions`, `/admin/updates`, `/admin/users`, `/admin/reports`, `/admin/analytics`
+
+### API
+- `POST/DELETE /api/subscribe` — Web Push subscription
+- `GET /api/send-daily-reminder` — hourly cron: reminders at the subscriber's hour, and `post_daily_question()` at 6 AM ET
+- `POST /api/notify-partners` — fixed-text push to the caller's accountability partners
 
 ---
 
-## Features
+## Key behaviors
 
-### Today's Devotion
-- Fetches by current month + day (Eastern Time)
-- Shows month theme card above devotion
-- Auto-marks as read when user scrolls to the bottom (IntersectionObserver)
-- Bookmark toggle
+**Two clocks.** The book runs on Eastern Time (`getTodayET()`): which devotion is today and reading streaks. The person runs on their local day (`lib/dates.ts`): clean time, journal dates, check-ins.
 
-### Reading Streaks
-- Tracked via `devotion_reads` table
-- Dashboard shows current streak, longest streak, total days read
-- Monthly streak grid calendar (current month)
-- Streak milestone celebration overlay fires once per milestone (localStorage-tracked)
+**Theme.** `profiles.theme_mode` ∈ clock / light / dark, mirrored in localStorage for first paint. Clock = light 5:00–18:59 local, dark otherwise; the phone's dark preference wins in clock mode. Re-evaluated each minute and on visibility change.
 
-### Streak Milestone Celebrations
-- Full-screen overlay appears when current streak hits a milestone day count
-- Each milestone shown exactly once — stored in `shown_streak_milestones` localStorage key
-- Milestones: 1, 7, 14, 30, 60, 90, 180, 365 days
-- Content: title, message, scripture quote + reference, congratulations text — all authored by George
-- Dismiss button ("Keep Going →") marks it as seen and closes the overlay
+**Reading and streaks.** Scroll to the end marks the day read (`devotion_reads`). Streak = consecutive ET days read or covered by a grace day, ending today or yesterday. Grace days: earn one per 7 consecutive read days, bank at most 2 (`profiles.streak_freezes`); when yesterday was missed and one is banked it is spent on yesterday (`profiles.grace_days_used`) and the Journey shows a "G" day. Copy says "grace day used", never "streak lost". Personal best and perfect weeks are computed from reads.
 
-### Dashboard Cards
-- Four cards: Today, Your Journey, Days Clean, From the Author
-- Drag-to-reorder via @dnd-kit (order saved to `dashboard_card_order` localStorage key)
-- "Your Journey" and "Days Clean" cards can be toggled on/off in `/settings`
-- One-time drag hint shown on first load (`dashboard_drag_hint_seen` localStorage key)
+**Milestones.** Streak milestones (1, 7, 14, 30, 60, 90, 180, 365) show an overlay once per streak run (`user_flags.shown_streak_milestones`). Clean-time milestones (1, 7, 30, 60, 90 days, 6–11 months, yearly) open `/milestone/[days]` once (`user_flags.shown_clean_milestones`), only on the exact day.
 
-### Bookmarks
-- Save/unsave any devotion
-- View all bookmarks on `/bookmarks`
+**Safety.** `lib/safetyPhrases.ts` matches self-harm and harm-to-others phrases on every journal textarea, the check-in note and the chat composer. On a match the One-CheckIn-Safety card renders inline (988, Text HOME to 741741, Tell partners, 911). Nothing is sent unless tapped; saving and sending are never blocked. In chat the card shows to the author only.
 
-### Journal
-- Private per-user journal entries
-- Create, view, delete entries
+**Groups.** Membership via invite code or the open community (rules acceptance). The daily question is a system message (`is_system`) posted once per group per ET day. Blocking hides the blocked person's messages everywhere (client + restrictive RLS). A `BEFORE INSERT` trigger rejects messages containing `blocked_terms`; the app shows a gentle inline notice. Reports go to admins; reviewed within 24 hours.
 
-### Profile & Avatar
-- Edit display name and bio
-- Set clean date (used for Days Clean counter)
-- Change password
-- Upload a profile photo with crop UI (`react-easy-crop`)
-- Supports HEIC/HEIF images (converted to JPEG via `heic2any` before crop)
-- Avatar stored in Supabase Storage (`avatars` bucket), URL saved to `profiles.avatar_url`
-- `Avatar` component used across the app to display profile photos
+**Notifications.** Asked for once after the first completed reading, never on launch. Morning reminder at `profiles.reminder_hour` (local). The evening time and missed-day nudge are stored for the next cron iteration.
 
-### Settings
-- Toggle "Your Journey" and "Days Clean" dashboard cards on/off
-- Push notification opt-in with daily reminder time selector (6 AM – 9 PM local)
-- PWA install prompt (Android) or step-by-step instructions (iOS)
-- Links to Privacy Policy and Terms of Service
+**Accountability partners.** Up to 3, picked from group members (`profile_partners`). "Tell my partners" inserts `partner_alerts` rows and pushes a fixed message; the person's own words never leave the device.
 
-### Days Clean Card
-- Shown on dashboard when enabled in settings and a clean date is set in profile
-- Displays total days clean or year/month/day breakdown (swipe or dot toggle)
-- Anniversary message shown when today matches the clean date anniversary
-- Background image rotates based on the month of the clean date
+**Server-side state.** Shown milestones, read update ids and the notification ask live in `user_flags`, so nothing replays on a new device.
 
-### Small Groups
-- Create a group (generates UUID invite code)
-- Join via 6-character invite code
-- Realtime group chat (Supabase Realtime)
-- Emoji reactions on messages (7 emojis: 🙏 ❤️ 👍 🕊️ ✝️ 💙 🔥)
-- Today's devotion pinned at top of chat
-- Admin role within group (creator is admin)
-- Leave group / Delete group (admin only)
-- Copy invite code from members page
-- Member display names fetched via `get_member_display_names()` security definer function
-- Unread message badge on nav bar (sum across all groups) and on each group card (per-group)
-- Badge clears immediately when opening a group (custom `uncovery:group-read` browser event)
-- Long press any message → action sheet with React / Edit / Delete (own) / Report (others)
-- Message editing inline with Cancel/Save
-- Message delete uses inline confirm step within the action sheet (no separate modal)
-- Users can only delete their own messages; moderators/admins can delete any message in their group
-
-### Open Community Group
-- Public group (`is_public = true`) discoverable on `/groups` without an invite code
-- Community card shows `community.jpg` background image with gradient overlay
-- Always pinned to the top of the joined groups list
-- Users must accept community rules modal before joining
-- Banned users are filtered from the join card and cannot rejoin
-- Invite code card hidden inside public groups (no invite needed)
-
-### Group Moderation
-- Group creators and group-level admins can Remove or Ban members from `/groups/[id]/members`
-- Banning: inserts to `group_bans`, removes from `group_members`, deletes all their messages in that group
-- Unbanning: deletes from `group_bans`
-- App admins can moderate any group regardless of membership role
-
-### Message Reporting
-- Long press → Report opens a modal with predefined reason categories + optional note
-- Categories: Harassment, Spam, Inappropriate content, Harmful language, Other
-- Reports stored in `group_reports` with status 'pending' or 'resolved'
-- Reports are anonymous to other users
-
-### Admin — Reports Page (`/admin/reports`)
-- Filter by pending / resolved
-- Shows reporter, reported user, group, reason category, optional note, message snapshot
-- Actions: Dismiss (resolves), Ban & Remove (bans + removes + deletes messages + resolves), Unban
-
-### Author Updates
-- George can post messages to all users (admin panel)
-- Only published updates are visible to all users (no admin exception)
-- Pinned updates appear first
-- Shown on dashboard (latest 3) and `/updates/[id]` for full view
-- Green "New Post" badge on unread updates (tracked via `read_update_ids` localStorage key)
-- Marked as read when user opens the full update page
-
-### Groups Announcement Modal
-- Shows on dashboard after first login
-- Displays up to 3 times total across logins (tracked in `user_flags.groups_announcement_count`)
-- Uses `sessionStorage` to prevent showing more than once per session
-
-### Welcome Page
-- Shown on very first login only
-- Full author message from George
-- Book cover image
-- "Continue to App" button sets `has_seen_welcome = true` in `user_flags`
-
-### Push Notifications
-- Web Push API via service worker (`/sw.js`)
-- Subscriptions stored in `push_subscriptions` table
-- Daily reminder cron job sends devotion title + verse to subscribed users
-- Reminder time set per-subscription in UTC, displayed in user's local timezone
-
-### Admin Users Page
-- Search by name or email
-- Sort: newest joined, oldest joined, most active, name A–Z
-- Pagination (25 per page)
-- Delete user with confirmation modal (calls `admin_delete_user()` RPC)
-- Toggle admin role with confirmation modal (calls `admin_toggle_admin()` RPC)
-- Mobile: card layout | Desktop: table layout
-
-### PWA / App
-- `manifest.json` with icons (192×192, 512×512), standalone display
-- `apple-touch-icon.png` (180×180)
-- `/.well-known/assetlinks.json` for Android TWA verification (contains both upload key and Google Play app signing key fingerprints)
-- Package name: `com.uncoverydevotional.twa`
+**Auth transitions** use `window.location.href` after login, signup, welcome, onboarding and sign-out.
 
 ---
 
-## localStorage Keys
-
-| Key | Purpose |
+## Custom browser events
+| Event | Meaning |
 |---|---|
-| `dashboard_card_order` | Saved order of dashboard cards |
-| `dashboard_drag_hint_seen` | Whether the drag hint has been dismissed |
-| `shown_streak_milestones` | Array of milestone day counts already shown |
-| `read_update_ids` | Array of author update IDs the user has opened |
+| `uncovery:group-read` | a group was opened; clears its unread badge |
+| `uncovery:groups-changed` | memberships changed; re-fetch unread |
+| `uncovery:profile-changed` | profile fields changed; `SessionProvider` reloads the profile |
 
 ---
 
-## Key Behaviors
-- Devotions repeat every year — year is never used in queries
-- All times use Eastern Time (`lib/getTodayET.ts`)
-- New users: profile row auto-created by `handle_new_user` trigger, display name saved via user metadata
-- First login → welcome page → dashboard → groups announcement modal
-- `window.location.href` used (not `router.push`) after login/signup for full session initialization
-- Custom browser event `uncovery:group-read` dispatched when a group is opened — Header and BottomNav listen to clear unread badge immediately
-
----
-
-## Future Features
-
-See `docs/ENGAGEMENT_ROADMAP.md` for planned engagement improvements.
-
-### Video Section (YouVersion-style)
-Modeled after the YouVersion Bible app's video feed. George posts reels to YouTube and the app surfaces them in a polished, native-feeling feed.
-
-**Feed layout:**
-- Vertical scrollable list of video cards
-- Each card shows a thumbnail (auto-pulled from YouTube using video ID), title, and optional short description
-- Tapping a card opens a full-screen video player
-
-**Content management:**
-- Videos hosted on YouTube — George posts as normal, admin pastes the YouTube URL
-- Thumbnails generated automatically from the YouTube video ID (no manual upload)
-- Admin panel to add, remove, and reorder videos
-- Optional category/tag per video (e.g. "Recovery", "Faith", "Hope")
-
-**Navigation:**
-- Dedicated Videos tab in bottom nav or a "Watch" section on the dashboard featuring 1–2 latest videos
-
-**Database:**
-- New `videos` table: `id`, `youtube_url`, `title`, `description`, `category`, `published`, `sort_order`, `created_at`
-- YouTube video ID extracted from URL client-side to build thumbnail URL: `https://img.youtube.com/vi/{VIDEO_ID}/hqdefault.jpg`
+## Future (not in this branch)
+- Native widgets (C-Widgets board), APNs push and Face ID through the Capacitor shell
+- Missed-day nudge and evening check-in reminders in the cron route
+- Admin pages for `support_verses`, `milestone_quotes`, `blocked_terms`
+- Video section (see `docs/ENGAGEMENT_ROADMAP.md`)

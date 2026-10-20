@@ -103,3 +103,56 @@ passed `npm run build` and `next lint` before its commit.
 ### Not verified
 - Chat, blocking, the filter trigger and account deletion need a signed-in session and the migration; verified at code level only.
 - `delete_my_account()` assumes the FKs listed in `docs/DB_SCHEMA.md`; if a table has a FK without `on delete cascade` that I did not list, the delete raises and nothing is removed (the function is one transaction). Run it once on a throwaway account.
+
+---
+
+## Phase 3 — Recovery layer
+
+### What changed
+
+**`/support` (C-Support board)**
+- "You're still here. That counts." with the four actions and the crisis block.
+- Breathe for 60 seconds: animated circle, 4 in / 2 hold / 6 out, a vibration pulse on each phase change where the Vibration API exists (Android Chrome; iOS Safari ignores it, the Capacitor shell can map it to haptics).
+- Read a verse: random from `support_verses` (12 seeded), with a built-in fallback list if the table is empty; "Another verse" cycles.
+- Tell my accountability partners: inserts `partner_alerts` rows and calls `POST /api/notify-partners`, which pushes a fixed message ("<Name> is having a hard moment…") to each partner's Web Push subscription. The person's own words never leave the device.
+- 20-minute timer with a three-button check-in at the end and copy for each answer.
+- Crisis block: 988 (tel), SAMHSA 1-800-662-4357 (tel), disclaimer.
+
+**`/checkin` (C-CheckIn + One-CheckIn-Safety boards)**
+- Stayed clean Yes / I slipped (hidden for people not in recovery), 5-point mood with the board's colors, gratitude, optional note. Saved to `check_ins`, one per local day; opening it again lets you edit.
+- A slip opens "A slip is a day, not a verdict" with three choices: reset my clean date to today, keep my date, go back. Nothing is automatic.
+- Pattern hint from the last 7 evenings (trend + which weekday rough nights cluster on) with a small sparkline.
+- Safety: the note and gratitude fields run the matcher; on a match the safety card renders inline immediately (988, Text HOME to 741741, Tell partners, 911 line) and the buttons become "Save and close" / "Open support". The entry can still be saved.
+- `/checkin/history`: 30-day mood grid and the list of past check-ins. Journal links to it. Both pages sit behind the PIN lock when it is on.
+
+**Safety elsewhere**
+- Same matcher on every journal textarea (reader notes, reflect, journal) and on the chat composer, where the card shows to the author only and never blocks the message.
+
+**Grace days (rule)**
+- One grace day is earned for every 7 consecutive read days, on the day the 7th read lands; at most 2 are banked (`profiles.streak_freezes`). When yesterday was missed and one is banked, the home screen spends it on yesterday (`profiles.grace_days_used`) so the streak survives. Journey shows the "G" day and "Wednesday used your grace day. You earn another at 14 days." Copy never says "streak lost". Personal best and perfect weeks come from `devotion_reads`.
+
+**Milestones (`/milestone/[days]`, C-Milestone board)**
+- Opened automatically from Home on the exact day a clean-time milestone is reached (1, 7, 30, 60, 90 days, 6–11 months, yearly), once per milestone (`user_flags.shown_clean_milestones`).
+- Share card preview matching the board, "Share this card" renders the 1080×1920 PNG and opens the share sheet (download fallback), peer quote from `milestone_quotes` (8 seeded, nearest milestone when there is no exact match), Tell my group (posts a short message), Keep going.
+
+**Docs**
+- `docs/APP_SPEC.md`, `docs/DB_SCHEMA.md`, `docs/UI_STYLE.md`, `CLAUDE.md` and `README.md` describe the new app. `public/sw.js` now opens the URL carried by the push payload.
+
+### What you must do manually
+1. Run `supabase/migrations/0003_phase3_recovery.sql` after 0001 and 0002.
+2. Review the seed content: `support_verses` (12), `milestone_quotes` (8 anonymised lines written as placeholders, replace with real community lines you have permission to use), `blocked_terms`.
+3. Partner push only reaches partners who turned on push notifications; the `partner_alerts` row is written regardless.
+4. The evening reminder and missed-day nudge times are stored but the cron does not send them yet (listed under Future in APP_SPEC).
+
+### Not verified
+- All of phase 3 needs a signed-in session and the migrations; verified at code level, `npm run build` and lint only.
+- Vibration and `navigator.share` with files behave differently per browser; both degrade quietly.
+
+---
+
+## Where things stand
+
+- Three commits on `claude/one-app-redesign-789ec8`, nothing pushed, nothing deployed, `dev` and `main` untouched.
+- `npm run build` and lint pass on the final commit.
+- Checked in a browser at 390px: `/login` in both themes (photo background, forced-light card). Every signed-in screen was built against the boards but not opened in a browser. Give me a test account (or the OK to create one on the live project) and I will walk the whole app at 390px in both themes and fix what I find.
+- Migrations: run 0001, 0002, 0003 in order (`supabase/migrations/README.md`). Apple provider: `README.md`.

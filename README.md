@@ -9,7 +9,6 @@ A mobile-first daily devotional web app and Android app built for people in reco
 - **Tailwind CSS** (custom color palette)
 - **Supabase** (Auth + PostgreSQL + Realtime)
 - **Framer Motion** (welcome page animations)
-- **@dnd-kit** (drag-to-reorder dashboard cards)
 - **Vercel** (hosting, manual deploy via `vercel --prod`)
 - **Resend** (transactional email)
 
@@ -28,8 +27,8 @@ Apple may return the user's name only on the first sign-in; `/auth/callback` alr
 ## Distribution
 
 - **Web:** uncoverydevotional.com
-- **Android:** Google Play Store (TWA via PWABuilder, package: `com.uncoverydevotional.twa`)
-- **iOS:** Add to Home Screen via Safari (PWA)
+- **iOS:** App Store via a Capacitor shell (separate project); Add to Home Screen still works
+- Theme: light by day, dark by night, manual override in Settings (see `docs/UI_STYLE.md`)
 
 ---
 
@@ -74,20 +73,26 @@ Open [http://localhost:3000](http://localhost:3000)
 
 ```
 app/
-  layout.tsx                          # Root layout (header, background, bottom nav)
-  page.tsx                            # Redirects → /today or /login
-  today/page.tsx                      # Today's devotion (auto-marks read on scroll)
-  browse/page.tsx                     # Browse devotions by month/day
-  devotion/[month]/[day]/page.tsx     # Full devotion detail
-  dashboard/page.tsx                  # Streak stats, today preview, author updates
+  layout.tsx                          # Root layout: fonts, theme boot script, providers, AppChrome
+  page.tsx                            # Resolves the session → /today or /login
+  today/page.tsx                      # Home (landing tab): hero, tiles, support strip, group row
+  today/read/page.tsx                 # Today's reading (DevotionReader)
+  devotion/[month]/[day]/page.tsx     # Any day's reading (DevotionReader)
+  reflect/[month]/[day]/page.tsx      # After reading: prayer, question, journal, share
+  journey/page.tsx                    # Clean time, streak with grace days, badges
+  browse/page.tsx                     # Calendar with read / saved / journaled dots
+  milestone/[days]/page.tsx           # Clean-time milestone share screen
+  support/page.tsx                    # Breathe, verse, partners, timer, 988
+  checkin/page.tsx                    # Evening check-in (+ history/)
+  dashboard/page.tsx                  # Redirects → /today
   welcome/page.tsx                    # First-login author message
-  onboarding/page.tsx                 # Post-welcome setup (name, clean date, groups)
+  onboarding/page.tsx                 # Intent, name, clean date, reminder time
   login/page.tsx                      # Email/password login
   signup/page.tsx                     # Account creation (first name, last name, email, password)
   forgot-password/page.tsx            # Password reset request
   reset-password/page.tsx             # Password reset form
-  profile/page.tsx                    # Edit display name, bio, avatar, clean date, change password
-  settings/page.tsx                   # Dashboard card toggles, notifications, PWA install
+  profile/page.tsx                    # Edit photo, name, bio, intent, clean date, daily spend, password
+  settings/page.tsx                   # Appearance, reminders, partners, privacy, links (+ blocked/)
   bookmarks/page.tsx                  # Saved devotions
   journal/page.tsx                    # Private journal entries
   search/page.tsx                     # Search devotions by keyword
@@ -100,7 +105,9 @@ app/
   updates/[id]/page.tsx               # Full author update
   privacy/page.tsx                    # Privacy policy
   terms/page.tsx                      # Terms of service
-  delete-account/page.tsx             # Account deletion request
+  delete-account/page.tsx             # Self-service account deletion (delete_my_account RPC)
+  updates/page.tsx                    # All notes from George
+  api/notify-partners/route.ts        # Push to accountability partners
   auth/callback/page.tsx              # Supabase auth callback handler
   admin/page.tsx                      # Admin dashboard
   admin/devotions/page.tsx            # All devotions
@@ -113,19 +120,30 @@ app/
   admin/reports/page.tsx              # Message reports (dismiss, ban & remove, unban)
 
 components/
-  Header.tsx              # Top navigation with unread group badge
-  BottomNav.tsx           # Mobile bottom navigation (Home, Today, Groups, Journal, More)
-  DevotionCard.tsx        # Devotion display with bookmark + auto-read-on-scroll
-  DevotionCalendar.tsx    # Month/day calendar picker (used on /today and /browse)
-  MonthlyStreakGrid.tsx   # Streak calendar grid showing read days (used on /dashboard)
-  Avatar.tsx              # Profile photo display component
-  AnimatedCard.tsx        # Framer Motion staggered entrance wrapper
-  DevotionNotes.tsx       # Inline devotion notes component
+  AppChrome.tsx           # Per-route chrome: hero photo, header, tab bar, full screen
+  Header.tsx              # Wordmark + avatar (mobile), nav (desktop)
+  BottomNav.tsx           # Five tabs: Today, Journey, Groups, Journal, More
+  SessionProvider.tsx     # user, profile, admin flag, unread counts
+  ThemeProvider.tsx       # clock/light/dark mode, text size
+  DevotionReader.tsx      # Reading view: progress, highlights, notes, share image, Listen
+  SafetyCard.tsx          # 988 / 741741 / partners card
+  SafetyAwareTextarea.tsx # Textarea that shows SafetyCard on worrying words
+  PinGate.tsx             # PIN lock for journal and check-ins
+  StreakMilestoneModal.tsx
+  Avatar.tsx, AnimatedCard.tsx, icons.tsx
 
 lib/
   supabaseClient.ts       # Browser Supabase client
   isAdmin.ts              # Admin check helper
-  getTodayET.ts           # Eastern Time date helper
+  getTodayET.ts           # Eastern Time date helper (the book's day)
+  dates.ts                # Local-day helpers (clean time, check-ins), dayOfYear, greetings
+  streaks.ts              # Streak with grace days, perfect weeks, milestone copy
+  grace.ts                # Earn/spend grace days (idempotent)
+  cleanTime.ts            # Clean-time milestones and badges
+  theme.ts, chrome.ts     # Theme resolution + boot script; which chrome each route gets
+  safetyPhrases.ts        # Self-harm / harm-to-others matcher
+  shareImage.ts           # 1080x1920 share card renderer
+  userFlags.ts, pinLock.ts, platform.ts, devotionUtils.ts
   utils.ts                # cn() utility (clsx + tailwind-merge) for conditional class merging
   types.ts                # Shared TypeScript types (Devotion, etc.)
   constants.ts            # Shared constants (MONTHS array)
@@ -145,6 +163,9 @@ public/
   community.jpg           # Background image for community group card
   .well-known/
     assetlinks.json       # Android TWA domain verification
+
+supabase/
+  migrations/             # SQL to run by hand, in order (README inside)
 
 docs/
   APP_SPEC.md             # Full feature and route specification

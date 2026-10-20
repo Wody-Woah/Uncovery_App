@@ -36,6 +36,7 @@ Daily devotion content.
 | verse_text | text | nullable |
 | body | text | |
 | prayer | text | |
+| reflection_question | text | nullable; shown after reading and posted to groups, generic fallback in app |
 | published | bool | default true |
 | created_at | timestamptz | default now() |
 
@@ -66,8 +67,18 @@ User profile data. Row auto-created by `handle_new_user` trigger on signup.
 | bio | text | nullable |
 | avatar_url | text | nullable, public URL to profile photo in Supabase Storage |
 | clean_date | date | nullable, user's sobriety date |
-| show_journey_card | bool | default true, controls dashboard card visibility |
-| show_clean_date_card | bool | default false, controls dashboard card visibility |
+| show_journey_card | bool | legacy, no longer read |
+| show_clean_date_card | bool | legacy, set true when a clean date is saved |
+| theme_mode | text | 'clock' / 'light' / 'dark', default 'clock' |
+| intent | text | 'recovery' / 'supporting' / 'faith' / 'reading', nullable |
+| daily_spend | numeric | optional, money per day for the "Saved" figure |
+| streak_freezes | int | banked grace days, 0–2 |
+| grace_days_used | date[] | ET days covered by a grace day (rendered as "G") |
+| grace_awarded_on | date | last ET day a grace day was earned (idempotency) |
+| reminder_hour | int | local hour for the morning reminder, default 7 |
+| evening_checkin_hour | int | local hour, default 21 |
+| missed_day_nudge | bool | default true |
+| timezone | text | IANA zone captured at onboarding |
 | updated_at | timestamptz | |
 
 RLS:
@@ -83,7 +94,12 @@ Per-user feature flags and onboarding state.
 |---|---|---|
 | user_id | uuid | PRIMARY KEY, references auth.users |
 | has_seen_welcome | bool | default false |
-| groups_announcement_count | int | default 0 |
+| has_seen_onboarding | bool | default false |
+| groups_announcement_count | int | default 0 (legacy) |
+| shown_streak_milestones | jsonb | `{"start":"YYYY-MM-DD","days":[1,7]}` scoped to the current streak run |
+| shown_clean_milestones | int[] | clean-time milestones already celebrated |
+| read_update_ids | uuid[] | author updates the user has opened |
+| notif_prompt_seen | bool | the one-time reminder ask after the first read |
 
 RLS: own row only (SELECT, INSERT, UPDATE).
 
@@ -197,15 +213,19 @@ Chat messages in small groups.
 |---|---|---|
 | id | uuid | PRIMARY KEY |
 | group_id | uuid | references groups |
-| user_id | uuid | references auth.users |
+| user_id | uuid | references auth.users, NULL for system messages |
 | content | text | |
 | month | int | |
 | day | int | |
+| is_system | bool | default false; true for the daily question posted by `post_daily_question()` |
 | created_at | timestamptz | default now() |
 | updated_at | timestamptz | nullable, set when message is edited |
 
+Trigger `trg_check_blocked_terms` (BEFORE INSERT) rejects content matching `blocked_terms` with `UNCOVERY_BLOCKED_TERM`.
+
 RLS:
 - SELECT/INSERT: group members only
+- SELECT (restrictive): hides rows whose author the current user has blocked (`blocked_users`)
 - UPDATE: own messages only
 - DELETE: own messages, group-level admins for their group, app admins for any group
 
@@ -301,6 +321,96 @@ RLS: own rows only.
 
 ---
 
+### profile_partners
+Accountability partners (max 3 in the app), picked from group members.
+
+| Column | Type | Notes |
+|---|---|---|
+| user_id | uuid | PK part, references auth.users |
+| partner_id | uuid | PK part, references auth.users |
+| created_at | timestamptz | |
+
+RLS: owner manages own rows; a partner can SELECT rows where they are `partner_id`.
+
+---
+
+### blocked_users
+| Column | Type | Notes |
+|---|---|---|
+| user_id | uuid | PK part, the person who blocked |
+| blocked_id | uuid | PK part, the person blocked |
+| created_at | timestamptz | |
+
+RLS: own rows only. Also drives the restrictive SELECT policy on `group_messages`.
+
+---
+
+### blocked_terms
+| Column | Type | Notes |
+|---|---|---|
+| term | text | PRIMARY KEY, lowercase; matched whole-word, case-insensitive |
+| created_at | timestamptz | |
+
+RLS: admins manage; the trigger reads it as security definer. Seeded with a starter list.
+
+---
+
+### partner_alerts
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PRIMARY KEY |
+| user_id | uuid | who asked for help |
+| partner_id | uuid | who was told |
+| kind | text | 'support' or 'safety' |
+| seen_at | timestamptz | nullable |
+| created_at | timestamptz | |
+
+RLS: INSERT by the user for their own partners; SELECT by sender or partner; partner may UPDATE (seen_at).
+
+---
+
+### check_ins
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PRIMARY KEY |
+| user_id | uuid | references auth.users |
+| checkin_date | date | the user's LOCAL day |
+| stayed_clean | bool | nullable when not in recovery |
+| mood | smallint | 1 rough … 5 strong |
+| gratitude | text | nullable |
+| note | text | nullable |
+| created_at | timestamptz | |
+
+Constraints: UNIQUE (user_id, checkin_date). RLS: own rows only.
+
+---
+
+### support_verses
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PRIMARY KEY |
+| reference | text | |
+| text | text | |
+| sort_order | int | |
+| active | bool | default true |
+
+RLS: authenticated SELECT where active; admins manage. Seeded with 12 verses.
+
+---
+
+### milestone_quotes
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid | PRIMARY KEY |
+| days | int | milestone the line belongs to |
+| quote | text | |
+| attribution | text | default 'a community member, shared with permission' |
+| active | bool | default true |
+
+RLS: authenticated SELECT where active; admins manage. Seeded with 8 lines.
+
+---
+
 ## Security Definer Functions (bypass RLS)
 
 | Function | Purpose |
@@ -312,6 +422,10 @@ RLS: own rows only.
 | `admin_get_users()` | Returns all users with profile + read stats for admin panel |
 | `admin_delete_user(target_user_id uuid)` | Deletes a user (admin only) |
 | `admin_toggle_admin(target_user_id uuid)` | Toggles admin role for a user |
+| `get_groups_read_today(group_ids uuid[])` | (group_id, user_id) pairs of members who read today's devotion (ET); caller must be a member |
+| `post_daily_question(p_group_id uuid default null)` | Inserts one system message with today's question per group per ET day; null = every group (cron) |
+| `delete_my_account()` | Deletes everything the caller created, hands their groups to the longest-standing member, then deletes the auth user |
+| `record_user_activity()` | DAU tracking (existing) |
 
 ---
 
@@ -322,3 +436,11 @@ RLS: own rows only.
 | `on_auth_user_created` | auth.users | INSERT | `handle_new_user()` | Auto-creates profiles row, reads display_name from user metadata |
 | `set_profiles_updated_at` | profiles | UPDATE | `set_updated_at()` | Updates updated_at timestamp |
 | `trg_user_flags_updated_at` | user_flags | UPDATE | `set_updated_at()` | Updates updated_at timestamp |
+| `trg_check_blocked_terms` | group_messages | BEFORE INSERT | `check_blocked_terms()` | Rejects messages containing a blocked term |
+
+---
+
+## Migrations
+
+SQL for everything above that is new on the redesign branch lives in `supabase/migrations/` and
+must be run by hand in order (see its README). Nothing runs automatically.

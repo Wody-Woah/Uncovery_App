@@ -6,6 +6,7 @@
 - **Never use `router.push()`** after login, signup, or welcome completion — use `window.location.href` to ensure full session initialization.
 - Apostrophes in JSX must use `&apos;` — raw `'` will fail ESLint.
 - Do not over-engineer. Only build what is asked. No extra abstractions, helpers, or features.
+- Database changes go in `supabase/migrations/` as SQL files; they are not run automatically.
 
 ---
 
@@ -98,20 +99,35 @@ Long-pressing a message opens an action sheet. Own messages: React / Edit / Dele
 - Users can only delete their own messages (`group_messages` DELETE RLS: `auth.uid() = user_id`)
 - Moderators/admins can delete any message in their group via separate RLS policies
 
-### localStorage Keys
+### localStorage Keys (device-only conveniences; everything that must follow the user lives in `user_flags` / `profiles`)
 | Key | Purpose |
 |---|---|
-| `dashboard_card_order` | Saved order of dashboard cards |
-| `dashboard_drag_hint_seen` | Whether the drag-to-reorder hint has been dismissed |
-| `shown_streak_milestones` | Array of milestone day counts already shown to the user |
-| `read_update_ids` | Array of author update IDs the user has opened |
+| `uncovery_theme_mode` | Mirror of `profiles.theme_mode` so the first paint has the right theme |
+| `uncovery_text_size` | Reading text size step (0, 1, 2) |
+| `uncovery_pin_hash` / `uncovery_unlocked` | PIN lock for journal and check-ins (web build; Face ID in the app shell) |
+
+### Theme
+- Tokens are CSS variables in `app/globals.css`; Tailwind colors read them (`tailwind.config.ts`). Use `bg-card`, `bg-ground`, `text-ink`, `text-muted`, `text-accent`, `border-line`; never hard-code a hex for a surface or text color in app screens.
+- `useTheme()` from `components/ThemeProvider.tsx` gives `mode`, `resolved`, `textSize`.
+- Auth pages are wrapped in `.force-light` so their white cards stay readable in dark mode.
+
+### Two clocks
+- The book runs on Eastern Time (`getTodayET()`): which devotion is today, reading streaks.
+- The person runs on their local day (`lib/dates.ts`): clean time, journal dates, check-ins.
+
+### Session
+- `useSession()` from `components/SessionProvider.tsx` gives `user` (undefined while resolving), `profile`, `isAdmin`, `unreadByGroup`. Pages still redirect to `/login` themselves when `user === null`.
+
+### Safety
+- Every journal-style textarea uses `components/SafetyAwareTextarea.tsx` (or runs `findSafetyMatch` from `lib/safetyPhrases.ts`) so the safety card appears inline. Never block saving or sending because of a match.
 
 ---
 
 ## File Structure Notes
 - `app/` — all pages (Next.js App Router)
-- `components/` — shared components (Header, BottomNav, DevotionCard, MonthlyStreakGrid, Avatar, AnimatedCard, DevotionNotes)
-- `lib/` — utilities (supabaseClient, isAdmin, getTodayET)
+- `components/` — shared components (AppChrome, Header, BottomNav, SessionProvider, ThemeProvider, DevotionReader, SafetyCard, SafetyAwareTextarea, PinGate, StreakMilestoneModal, Avatar, AnimatedCard, icons)
+- `lib/` — utilities (supabaseClient, getTodayET, dates, streaks, grace, cleanTime, theme, chrome, safetyPhrases, shareImage, userFlags, pinLock, platform)
+- `supabase/migrations/` — SQL to run by hand, in order (see its README)
 - `public/` — static assets (images, manifest.json, icons, assetlinks.json, sw.js)
 - `docs/` — spec files
 
@@ -119,11 +135,10 @@ Long-pressing a message opens an action sheet. Own messages: React / Edit / Dele
 
 ## Style
 See `docs/UI_STYLE.md` for full style guide.
-- Page headings: `font-display text-5xl font-bold text-brand-blue text-shadow-hero text-center`
-- Use `text-shadow-hero` on white text over the dark background image
-- All pages have the fixed dark hero background (set in layout.tsx)
-- Dashboard overrides background with `bg-[#162845]` fixed div at `-z-[5]`
-- Bottom navigation bar on mobile (`components/BottomNav.tsx`)
+- Page headings: `font-display text-[26px] font-semibold text-ink`, left-aligned
+- Solid ground background; the hero photo only on auth pages (`components/AppChrome.tsx`)
+- Full-screen flows (reading, chat, support, check-in, milestone, onboarding) draw their own top bar; see `lib/chrome.ts`
+- Five-tab bottom bar on mobile (`components/BottomNav.tsx`)
 - `AnimatedCard` wraps most list items for staggered entrance animation
 
 ---

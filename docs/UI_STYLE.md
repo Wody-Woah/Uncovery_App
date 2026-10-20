@@ -2,33 +2,42 @@
 
 ## Design Goals
 - Reflective, calm, and hopeful
-- Inspired by the book cover (cross, road, sunrise)
-- Feels like reading a printed devotional, not a tech product
-- Personal and encouraging — never clinical or dashboard-like
+- The book at the center: one hero per screen, the devotion first
+- Feels like reading a printed devotional in the morning and a quiet room at night
+- Personal and encouraging — never clinical, never a dashboard
 
 ---
 
-## Color Palette (Tailwind Custom Colors)
+## One app, two palettes
 
-| Name | Usage |
-|---|---|
-| `canvas` | Warm off-white — card backgrounds, input backgrounds |
-| `charcoal` | Primary text color — not pure black |
-| `steel` | Muted steel blue — buttons, links, labels, borders |
-| `muted` | Soft gray — secondary text, dates, placeholders |
-| `sunrise` | Warm orange — destructive actions (delete, leave), highlights |
-| `brand-blue` | Brighter blue — page titles, hero text |
+Every color is a CSS variable (RGB triplet) declared in `app/globals.css` and exposed through
+Tailwind in `tailwind.config.ts`, so opacity modifiers (`bg-steel/20`) keep working.
+`<html data-theme="light|dark">` flips the palette. Theme mode (`clock | light | dark`) is stored
+in `profiles.theme_mode` and mirrored in localStorage for first paint; `clock` = light 5:00–18:59
+local, dark otherwise, with the phone's `prefers-color-scheme: dark` taking over in clock mode.
 
-These are defined in `tailwind.config.ts`.
+| Token | Tailwind | Light | Dark | Use |
+|---|---|---|---|---|
+| ground | `bg-ground` | `#F6F2EC` | `#101C30` | page background |
+| paper | `bg-paper` / `bg-canvas` | `#FBF8F3` | = ground | reading surface, inputs |
+| card | `bg-card` | `#FFFFFF` | `#182A44` | cards, sheets |
+| nav | `bg-nav` | `#FBF9F5` | `#0C1626` | tab bar, chat header and composer |
+| ink | `text-ink` / `text-charcoal` | `#2B2A28` | `#F2EEE8` | primary text |
+| muted | `text-muted` | `#8A857D` | `#8FA3BA` | secondary text, eyebrows |
+| steel | `bg-steel` | `#5F7F96` | `#5F7F96` | filled buttons (white text) |
+| navy | `bg-navy` | `#1E3A52` | `#1E3A52` | hero cards, primary CTA on light |
+| sunrise | `text-sunrise` | `#D4755A` | `#E79A7F` | support strip, destructive, warm accents |
+| gold | `text-gold` | `#E0B35A` | `#E0B35A` | milestones, evening CTA |
+| accent | `text-accent` | steel | gold | active tab, eyebrows on reading screens, selected states |
+| link | `text-link` | steel | `#A9C4D8` | inline links, secondary actions |
+| line | `border-line` / `border-line-strong` | `rgba(95,127,150,.18 / .25)` | `rgba(255,255,255,.08 / .14)` | hairlines |
 
----
+Fixed-color surfaces (same in both themes): the evening "Read this morning" paper card
+(`#F7F1E6` on navy text), the safety card (`#F7F1E6` with a gold border), the milestone screen
+(`#0C1626`), 988 buttons (`#B3382C`).
 
-## Background
-- All pages share a **fixed dark hero background** — a photo with a `bg-black/50` overlay
-- Set in `app/layout.tsx`, not individual pages
-- White text on this background requires `text-shadow-hero` utility class for readability
-- Content cards sit on top of this background with `bg-white` or `bg-canvas`
-- **Dashboard only**: overrides with a fixed dark navy `bg-[#162845]` div layered at `-z-[5]`
+Auth pages sit on the hero photo and are wrapped in `.force-light` so their white cards read
+correctly at night.
 
 ---
 
@@ -36,122 +45,83 @@ These are defined in `tailwind.config.ts`.
 
 | Element | Style |
 |---|---|
-| Page titles | `font-display text-5xl font-bold text-brand-blue text-shadow-hero text-center` |
-| Section labels | `text-xs uppercase tracking-widest text-steel` |
-| Devotion body | `font-serif` — printed book feel |
-| Prayer section | `font-serif` with soft background separation |
-| Verse text | Italic, slight indent or left border |
-| Body text | `text-sm text-charcoal` |
-| Muted/secondary | `text-sm text-muted` |
+| Screen title | Lora 600, 26px / 1.2, left-aligned (`font-display text-[26px] font-semibold`) |
+| Big headline (support, onboarding, check-in) | Lora 600, 28–30px / 1.18, `text-wrap: balance` |
+| Card title | Lora 600, 21px / 1.25 |
+| Eyebrow | Inter 600, 11px, `letter-spacing .12em`, uppercase (`.eyebrow`) |
+| Reading body | Lora, 17.5px / 1.8 (`.reading-body`), 15.5 / 20px at the small / large text steps |
+| Verse | Lora italic 600, 16.5px / 1.6, 3px sunrise (gold in dark) left rule |
+| Prayer | Lora italic, 16px / 1.7 |
+| Big numbers | Lora 600, 30–44px, `tabular-nums` (`.tabular`) |
+| Body / UI | Inter 400–600, 13–15px |
 
-### Display Font (Lora)
-- Page headings use the `font-display` Tailwind class
-- Lora is loaded via `next/font/google` in `app/layout.tsx` with CSS variable `--font-lora`
-- Tailwind config maps `fontFamily.display` to `['var(--font-lora)', 'Georgia', 'serif']`
+Fonts: Lora (500/600/700 + italic) and Inter, loaded with `next/font` as `--font-lora` and
+`--font-inter`. `font-display` and `font-serif` both map to Lora.
 
 ---
 
 ## Layout
-- Mobile-first
-- Centered reading column: `max-w-reading` (defined in Tailwind config, ~700px)
-- `px-4` horizontal padding
-- `pt-[72px] pb-24` on mobile (extra bottom padding for nav bar), `pb-10` on desktop
-- Generous vertical spacing between sections (`space-y-4` or `space-y-6`)
-- Dashboard uses `-mt-[22px]` to offset the layout top padding for a flush hero look
+- Mobile-first at 390px; content column `max-w-reading` (700px) with `px-5`
+- Header: wordmark + avatar, 58px top padding on mobile (`.safe-top`), static (scrolls away)
+- Tab bar: five tabs, 44px tall, `padding-bottom: max(26px, safe-area-inset-bottom)`
+- Full-screen flows set their own top bar with 54px top padding and no tab bar
+- Vertical rhythm: 12–14px between cards (`space-y-3` / `gap-3.5`)
 
 ---
 
 ## Cards
-- `rounded-2xl border border-steel/20 bg-white p-6 shadow-sm`
-- Subtle shadow, gentle border, no harsh elevation
-- Content inside uses `space-y-4` or `space-y-5`
-
-### Dark Cards (Dashboard)
-- Dashboard cards use dark glass styling: `ring-1 ring-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.8)]`
-- Journey card: `bg-gradient-to-br from-[#1e3a52] to-steel`
-- Photo cards (Today, Days Clean): full-bleed image with `bg-gradient-to-b from-black/15 to-black/55` overlay
+```
+rounded-2xl border border-line bg-card px-4 py-3.5
+```
+Hero cards (Today, clean time): `rounded-[20px] bg-navy text-white shadow-hero`.
+Tiles (streak, clean): same card with a 30px Lora number.
+Strips (support, group activity): `flex items-center gap-3 rounded-2xl border border-line bg-card px-3.5 py-3`.
 
 ---
 
 ## Buttons
-
-Primary:
-```
-rounded-lg bg-steel px-4 py-2.5 text-white text-sm font-medium hover:bg-steel/90 transition-colors
-```
-
-Destructive (delete/leave):
-```
-rounded-lg bg-sunrise px-4 py-2.5 text-white text-sm font-medium hover:bg-sunrise/90 transition-colors
-```
-
-Text/ghost:
-```
-text-sm text-muted hover:text-charcoal transition-colors
-```
-
-Full-width (modals/forms):
-```
-w-full rounded-xl bg-steel px-4 py-3 text-center text-sm font-medium text-white
-```
+Primary (light screens): `h-11 rounded-xl bg-steel text-sm font-semibold text-white`
+Hero CTA on navy: `h-11 rounded-xl bg-white text-navy font-semibold`
+Evening CTA: `h-11 rounded-xl bg-gold text-[#1E2A3A] font-semibold`
+Big primary (onboarding, support): `h-[50px] rounded-[14px] bg-navy text-white`
+Secondary: `h-11 rounded-xl border border-line-strong bg-card text-ink font-semibold`
+Destructive: `bg-[#B3382C] text-white` (crisis), `bg-sunrise text-white` (report, leave)
+Touch targets are at least 44px tall.
 
 ---
 
 ## Inputs
 ```
-w-full rounded-lg border border-steel/20 bg-canvas px-3 py-2.5 text-charcoal placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-steel/30
+h-12 w-full rounded-xl border border-line-strong bg-ground px-4 text-[15px] text-ink
+placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/30
 ```
+Textareas that take personal writing use `SafetyAwareTextarea`.
 
 ---
 
 ## Navigation
-
-**Header** (`components/Header.tsx`):
-- Minimal, shows app name on mobile; nav links on desktop
-- Desktop links: Today | Groups | (Admin if admin) | Profile & Settings (combined)
-- Dropdown shows unread group message count badge
-
-**Bottom Nav** (`components/BottomNav.tsx`):
-- Visible on mobile only
-- Tabs: Home | Today | Groups | Journal | More
-- Groups tab shows unread message badge (sum across all groups)
-- More menu order: Profile & Settings → Browse Devotions → Bookmarks
+- Tabs: Today (sun in light / moon in dark), Journey, Groups (unread badge), Journal, More
+- Active tab: `text-accent font-semibold`; inactive: `text-muted font-medium`
+- Desktop header nav: Today · Journey · Groups · Journal · Search · (Admin) · avatar menu
 
 ---
 
-## Modals
-- `fixed inset-0 z-50 flex items-center justify-center bg-charcoal/40 px-4`
-- Card: `w-full max-w-sm rounded-2xl border border-steel/20 bg-white p-6 shadow-lg`
-- Click outside to dismiss where appropriate
-- Always have a Cancel option alongside the confirm action
-
-### Milestone Celebration Overlay
-- Uses `z-[70]` (above all other modals) with `backdrop-blur-sm`
-- Dark blue gradient header (`from-[#1e3a52] to-[#2a5280]`) with gold badge
-- White body with serif scripture quote and canvas congratulations card
+## Sheets and modals
+- Bottom sheets: `fixed inset-0 bg-black/35` → `rounded-t-2xl bg-card p-5 pb-8`
+- Centered modals: `bg-black/40` → `max-w-sm rounded-2xl border border-line bg-card p-6`
+- Long-press sheet in chat: emoji row, then stacked rows separated by hairlines, Cancel below
+- Always a Cancel or Back; inline confirm steps for delete
 
 ---
 
 ## Animations
-- `AnimatedCard` component wraps most list items and cards for a staggered entrance
-- Entrance: `opacity 0→1`, `y 20→0`, `duration 0.4` via Framer Motion
-- Delay prop staggers items in lists (e.g. `delay={index * 0.06}`)
-- Welcome page uses a more elaborate stagger entrance
-- Keep animations subtle — no bounce, spring, or attention-seeking motion
+- `AnimatedCard`: opacity 0→1, y 14→0, 0.5s ease-out, staggered 50–60ms
+- Breathing circle: 4s in / 2s hold / 6s out via `transform: scale`
+- No bounce, no spring, no attention-seeking motion
 
 ---
 
 ## Emotional Tone
-
-The app should feel:
-- Gentle and grounded
-- Spacious — never cluttered
-- Personal and encouraging
-- Sacred without being heavy
-
-Avoid:
-- Loud animations or transitions
-- Heavy gradients
-- Bright tech colors
-- Overly modern "SaaS dashboard" aesthetics
-- Pure black or pure white (use charcoal and canvas instead)
+The app should feel gentle and grounded, spacious, personal, sacred without being heavy.
+Streak copy never says "lost"; a missed day with a banked grace day says "grace day used".
+A slip "is a day, not a verdict". The support screen's first line is "You're still here. That counts."
