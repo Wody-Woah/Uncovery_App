@@ -56,7 +56,7 @@ insert into public.blocked_terms (term) values
   ('kys'), ('kill yourself'), ('go die'), ('nigger'), ('nigga'), ('faggot'), ('fag'),
   ('retard'), ('retarded'), ('tranny'), ('kike'), ('spic'), ('chink'), ('wetback'),
   ('cunt'), ('whore'), ('slut'), ('rape you'), ('i will kill you'), ('ill kill you'),
-  ('buy drugs'), ('sell drugs'), ('got pills'), ('plug for'), ('onlyfans'), ('cashapp me'), ('venmo me')
+  ('buy drugs'), ('sell drugs'), ('got pills'), ('onlyfans'), ('cashapp me'), ('venmo me')
 on conflict (term) do nothing;
 
 create or replace function public.check_blocked_terms()
@@ -177,11 +177,13 @@ begin
    where g.id = sub.group_id;
   delete from public.groups where created_by = uid;
 
+  -- Bans this person issued stay in force; only the moderator reference is cleared.
+  update public.group_bans set banned_by = null where banned_by = uid;
+
   delete from public.push_subscriptions where user_id = uid;
   delete from public.bookmarks where user_id = uid;
   delete from public.devotion_reads where user_id = uid;
   delete from public.devotion_notes where user_id = uid;
-  delete from public.journal_entries where user_id = uid;
   delete from public.profile_partners where user_id = uid or partner_id = uid;
   delete from public.blocked_users where user_id = uid or blocked_id = uid;
   delete from public.user_flags where user_id = uid;

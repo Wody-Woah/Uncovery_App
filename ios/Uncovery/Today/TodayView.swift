@@ -8,6 +8,14 @@ struct ReaderRoute: Hashable {
     let isToday: Bool
 }
 
+struct GroupActivity {
+    let id: String
+    let name: String
+    let memberCount: Int
+    let readers: [MiniProfile]
+    let last: String?
+}
+
 nonisolated struct DevotionPreview: Decodable, Sendable {
     let title: String
     let verse_reference: String
@@ -24,6 +32,10 @@ struct TodayView: View {
     @State private var devotion: DevotionPreview?
     @State private var themeTitle: String?
     @State private var reads: [String] = []
+    @State private var activity: GroupActivity?
+    @State private var update: AuthorUpdate?
+    @State private var updateIsNew = false
+    @State private var showCrisis = false
 
     private var et: (year: Int, month: Int, day: Int) { Dates.bookToday() }
     private var today: String { Dates.localDateString() }
@@ -39,12 +51,16 @@ struct TodayView: View {
                     header
                     if !loaded {
                         skeleton
-                    } else if let devotion {
-                        if readToday { readCard(devotion) } else { heroCard(devotion) }
-                        tiles
                     } else {
-                        emptyCard
+                        if let devotion {
+                            if readToday { readCard(devotion) } else { heroCard(devotion) }
+                        } else {
+                            emptyCard
+                        }
                         tiles
+                        supportStrip
+                        groupRow
+                        if let update { georgeCard(update) }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -60,6 +76,13 @@ struct TodayView: View {
                     path.append(ReaderRoute(month: et.month, day: et.day, isToday: true))
                 }
                 #endif
+            }
+            .sheet(isPresented: $showCrisis) { CrisisSheet() }
+            .navigationDestination(for: ChatRoute.self) { route in
+                GroupChatView(groupId: route.groupId, onLeave: { path = NavigationPath(); Task { await load() } })
+            }
+            .navigationDestination(for: AuthorUpdate.self) { u in
+                UpdateView(update: u).task { await markUpdateRead(u.id) }
             }
             .navigationDestination(for: ReaderRoute.self) { route in
                 ReaderView(route: route, onRead: { Task { await load() } })
@@ -240,6 +263,82 @@ struct TodayView: View {
         .cardSurface()
     }
 
+    private var supportStrip: some View {
+        Button { showCrisis = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "heart.fill")
+                    .foregroundStyle(palette.sunrise)
+                    .frame(width: 36, height: 36)
+                    .background(palette.sunrise.opacity(0.15), in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Having a hard moment?").font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                    Text(Calendar.current.component(.hour, from: .now) >= 19 ? "Nights are the hard part. One tap, any time." : "Reach someone who is awake right now. One tap.")
+                        .font(.caption).foregroundStyle(palette.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(palette.muted)
+            }
+            .padding(14)
+            .cardSurface(radius: 16)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.sunrise.opacity(0.35)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var groupRow: some View {
+        if let a = activity {
+            NavigationLink(value: ChatRoute(groupId: a.id)) {
+                HStack(spacing: 12) {
+                    if a.readers.isEmpty {
+                        Circle().strokeBorder(palette.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [3]))
+                            .frame(width: 28, height: 28)
+                            .overlay(Text("0").font(.caption2).foregroundStyle(palette.muted))
+                    } else {
+                        AvatarStack(people: a.readers, ring: palette.card, size: 28)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(a.name) · \(a.readers.count) of \(a.memberCount) read today")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink).lineLimit(1)
+                        Text(a.last ?? "Nobody has posted yet today. Say good morning.")
+                            .font(.caption).foregroundStyle(palette.muted).lineLimit(1)
+                    }
+                    Spacer()
+                    let unread = session.unreadByGroup[a.id] ?? 0
+                    if unread > 0 {
+                        Text("\(unread)").font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
+                            .background(palette.sunrise, in: .capsule)
+                    }
+                }
+                .padding(14)
+                .cardSurface(radius: 16)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func georgeCard(_ u: AuthorUpdate) -> some View {
+        NavigationLink(value: u) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Eyebrow(text: "From George", color: palette.muted)
+                    Spacer()
+                    if updateIsNew {
+                        Text("New").font(.caption2.weight(.semibold)).foregroundStyle(palette.accent)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(palette.accent.opacity(0.15), in: .capsule)
+                    }
+                }
+                Text(u.title).font(.serif(16, .regular)).foregroundStyle(palette.ink).multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .cardSurface(radius: 16)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var emptyCard: some View {
         Text("No devotion for today yet.")
             .font(.subheadline)
@@ -287,6 +386,63 @@ struct TodayView: View {
         themeTitle = await theme?.theme_title
         reads = (await readRows ?? []).map(\.read_on)
         loaded = true
+
+        async let a: GroupActivity? = loadActivity(uid: userId.uuidString)
+        async let u: Void = loadUpdate(uid: userId.uuidString)
+        activity = await a
+        await u
+    }
+
+    /// The group with the most recent message (same choice as the web home).
+    private func loadActivity(uid: String) async -> GroupActivity? {
+        let rows: [GroupIdRow] = (try? await supabase.from("group_members").select("group_id").eq("user_id", value: uid).execute().value) ?? []
+        let ids = rows.map(\.group_id)
+        guard !ids.isEmpty else { return nil }
+        let last: GroupMessage? = try? await supabase.from("group_messages").select().in("group_id", values: ids)
+            .order("created_at", ascending: false).limit(1).single().execute().value
+        let gid = last?.groupId ?? ids[0]
+        async let g: ChatGroup? = try? supabase.from("groups").select("id, name, description, is_public").eq("id", value: gid).limit(1).single().execute().value
+        async let mem: [MemberRow]? = try? supabase.from("group_members").select("user_id, role").eq("group_id", value: gid).execute().value
+        async let rd: [GroupMemberPair]? = try? supabase.rpc("get_groups_read_today", params: ["group_ids": [gid]]).execute().value
+        guard let group = await g else { return nil }
+        let readIds = (await rd ?? []).map(\.user_id)
+        let nameIds = Array(Set(readIds + [last?.userId].compactMap { $0 }))
+        let profiles: [MiniProfile] = nameIds.isEmpty ? [] :
+            ((try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: nameIds).execute().value) ?? [])
+        let pmap = Dictionary(profiles.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var lastLine: String?
+        if let m = last, m.groupId == gid {
+            let who = m.isSystem ? "Today\u{2019}s question" : m.userId == uid ? "You" : (pmap[m.userId ?? ""]?.firstName ?? "Someone")
+            lastLine = "\(who): \u{201C}\(m.content.replacingOccurrences(of: "\n", with: " "))\u{201D}"
+        }
+        return GroupActivity(id: group.id, name: group.name, memberCount: (await mem ?? []).count,
+                             readers: readIds.compactMap { pmap[$0] }, last: lastLine)
+    }
+
+    private func loadUpdate(uid: String) async {
+        update = try? await supabase.from("author_updates").select("id, title, body, published_at, created_at")
+            .eq("published", value: true)
+            .order("pinned", ascending: false)
+            .order("published_at", ascending: false, nullsFirst: false)
+            .order("created_at", ascending: false)
+            .limit(1).single().execute().value
+        guard let update else { return }
+        // read_update_ids arrives with migration 0001; without it the card simply shows no badge.
+        struct Flags: Decodable { let read_update_ids: [String]? }
+        if let f: Flags = try? await supabase.from("user_flags").select("read_update_ids").eq("user_id", value: uid)
+            .limit(1).single().execute().value {
+            updateIsNew = !(f.read_update_ids ?? []).contains(update.id)
+        }
+    }
+
+    private func markUpdateRead(_ id: String) async {
+        guard updateIsNew, let uid = session.user?.id.uuidString else { return }
+        updateIsNew = false
+        struct Flags: Decodable { let read_update_ids: [String]? }
+        let f: Flags? = try? await supabase.from("user_flags").select("read_update_ids").eq("user_id", value: uid).limit(1).single().execute().value
+        var ids = f?.read_update_ids ?? []
+        if !ids.contains(id) { ids.append(id) }
+        _ = try? await supabase.from("user_flags").upsert(["user_id": AnyJSON.string(uid), "read_update_ids": .array(ids.map(AnyJSON.string))], onConflict: "user_id").execute()
     }
 }
 

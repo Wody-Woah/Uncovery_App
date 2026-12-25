@@ -10,6 +10,9 @@ final class AppSession {
     private(set) var state: State = .loading
     private(set) var user: User?
     private(set) var profile: Profile?
+    /// Unread group messages per group, from group_read_receipts (the web's SessionProvider logic).
+    private(set) var unreadByGroup: [String: Int] = [:]
+    var unreadTotal: Int { unreadByGroup.values.reduce(0, +) }
 
     /// Called by the theme store when a profile with a saved theme loads.
     var onProfileLoaded: ((Profile) -> Void)?
@@ -57,6 +60,37 @@ final class AppSession {
         }
     }
 
+    func refreshUnread() async {
+        guard let uid = user?.id.uuidString else { return }
+        guard let receipts: [ReceiptRow] = try? await supabase.from("group_read_receipts")
+            .select("group_id, last_read_at").eq("user_id", value: uid).execute().value else { return }
+        var next: [String: Int] = [:]
+        await withTaskGroup(of: (String, Int).self) { tasks in
+            for r in receipts {
+                tasks.addTask {
+                    let res = try? await supabase.from("group_messages")
+                        .select("id", head: true, count: .exact)
+                        .eq("group_id", value: r.group_id)
+                        .neq("user_id", value: uid)
+                        .gt("created_at", value: r.last_read_at)
+                        .execute()
+                    return (r.group_id, res?.count ?? 0)
+                }
+            }
+            for await (gid, n) in tasks { next[gid] = n }
+        }
+        unreadByGroup = next
+    }
+
+    /// Opening a group clears its badge right away, then saves the receipt.
+    func markRead(_ groupId: String) async {
+        unreadByGroup[groupId] = 0
+        guard let uid = user?.id.uuidString else { return }
+        _ = try? await supabase.from("group_read_receipts")
+            .upsert(["user_id": uid, "group_id": groupId, "last_read_at": ISODate.now()], onConflict: "user_id,group_id")
+            .execute()
+    }
+
     func signOut() async {
         try? await supabase.auth.signOut()
         clear()
@@ -65,6 +99,7 @@ final class AppSession {
     private func clear() {
         user = nil
         profile = nil
+        unreadByGroup = [:]
         state = .signedOut
     }
 }

@@ -26,6 +26,8 @@ enum AppTab: Hashable { case today, journey, groups, journal, more }
 /// Five tabs: Today / Journey / Groups / Journal / More. The system tab bar is Liquid Glass on iOS 26.
 struct MainTabView: View {
     @Environment(ThemeStore.self) private var theme
+    @Environment(AppSession.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: AppTab = .today
 
     var body: some View {
@@ -38,9 +40,9 @@ struct MainTabView: View {
                                detail: "Clean time, streaks, badges and the calendar arrive in phase 3.")
             }
             Tab("Groups", systemImage: "person.2.fill", value: .groups) {
-                ComingSoonView(title: "Groups", icon: "person.2.fill",
-                               detail: "Your groups and live chat arrive in phase 2.")
+                GroupsView()
             }
+            .badge(session.unreadTotal)
             Tab("Journal", systemImage: "book.closed.fill", value: .journal) {
                 ComingSoonView(title: "Journal", icon: "book.closed.fill",
                                detail: "Your notes and reflections arrive in phase 3.")
@@ -50,6 +52,22 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .task {
+            #if DEBUG
+            // Screenshots from the command line: launch with -startTab groups|more|journey|journal.
+            switch UserDefaults.standard.string(forKey: "startTab") {
+            case "groups": tab = .groups
+            case "more": tab = .more
+            case "journey": tab = .journey
+            case "journal": tab = .journal
+            default: break
+            }
+            #endif
+            await session.refreshUnread()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await session.refreshUnread() } }
+        }
     }
 }
 

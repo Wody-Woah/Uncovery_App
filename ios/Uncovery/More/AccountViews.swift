@@ -1,0 +1,124 @@
+import SwiftUI
+import Supabase
+
+/// app/settings/blocked: everyone you blocked, with Unblock.
+struct BlockedPeopleView: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.palette) private var palette
+    @State private var people: [MiniProfile] = []
+    @State private var loaded = false
+
+    var body: some View {
+        List {
+            if loaded && people.isEmpty {
+                Text("You haven\u{2019}t blocked anyone.").foregroundStyle(palette.muted)
+            }
+            ForEach(people, id: \.id) { p in
+                HStack(spacing: 12) {
+                    Avatar(url: p.avatarUrl, name: p.displayName, size: 36)
+                    Text(p.name).foregroundStyle(palette.ink)
+                    Spacer()
+                    Button("Unblock") { Task { await unblock(p.id) } }
+                        .buttonStyle(.glass)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(palette.ground)
+        .navigationTitle("Blocked people")
+        .task { await load() }
+    }
+
+    private func load() async {
+        guard let uid = session.user?.id.uuidString else { return }
+        let rows: [BlockedRow] = (try? await supabase.from("blocked_users").select("blocked_id").eq("user_id", value: uid).execute().value) ?? []
+        let ids = rows.map(\.blocked_id)
+        people = ids.isEmpty ? [] :
+            ((try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: ids).execute().value) ?? [])
+        loaded = true
+    }
+
+    private func unblock(_ id: String) async {
+        guard let uid = session.user?.id.uuidString else { return }
+        _ = try? await supabase.from("blocked_users").delete().eq("user_id", value: uid).eq("blocked_id", value: id).execute()
+        people.removeAll { $0.id == id }
+    }
+}
+
+/// app/delete-account: in-app deletion (App Review 5.1.1(v)), with the email fallback.
+struct DeleteAccountView: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.palette) private var palette
+    @State private var confirm = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    private var ready: Bool { confirm.trimmingCharacters(in: .whitespaces).uppercased() == "DELETE" }
+
+    var body: some View {
+        Form {
+            Section {
+                Text("This permanently deletes your account and everything you created: your profile, reading history, bookmarks, notes, journal, check-ins and group messages. Groups you started pass to the longest-standing member. This cannot be undone.")
+                    .foregroundStyle(palette.ink)
+            }
+            Section {
+                TextField("Type DELETE to confirm", text: $confirm)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                Button(busy ? "Deleting…" : "Delete my account", role: .destructive) { Task { await delete() } }
+                    .disabled(!ready || busy)
+            } footer: {
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+            Section {
+                Text("Can\u{2019}t sign in? Email \(contactEmail) from the address on your account and we will delete it within 7 days and confirm by email.")
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(palette.ground)
+        .navigationTitle("Delete account")
+    }
+
+    private func delete() async {
+        busy = true
+        defer { busy = false }
+        error = nil
+        do {
+            try await supabase.rpc("delete_my_account").execute()
+            await session.signOut()
+        } catch {
+            self.error = "Something went wrong and nothing was deleted. Please try again, or email \(contactEmail)."
+        }
+    }
+}
+
+/// From George: one author update (app/updates/[id]).
+struct UpdateView: View {
+    let update: AuthorUpdate
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Eyebrow(text: "From George", color: palette.accent)
+                Text(update.title).font(.serif(26)).foregroundStyle(palette.ink)
+                if let at = update.publishedAt ?? update.createdAt, let d = ISODate.parse(at) {
+                    Text(d.formatted(date: .long, time: .omitted)).font(.footnote).foregroundStyle(palette.muted)
+                }
+                Text(update.body ?? "")
+                    .font(.serif(17, .regular))
+                    .lineSpacing(7)
+                    .foregroundStyle(palette.bodyText)
+                    .textSelection(.enabled)
+            }
+            .padding(24)
+            .frame(maxWidth: 700, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(palette.paper)
+        .toolbar(.hidden, for: .tabBar)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

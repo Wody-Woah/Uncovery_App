@@ -38,6 +38,12 @@ struct MoreView: View {
                     }
                 }
 
+                Section("Privacy and account") {
+                    NavigationLink("Blocked people") { BlockedPeopleView() }
+                    NavigationLink("Delete my account") { DeleteAccountView() }
+                        .foregroundStyle(palette.sunrise)
+                }
+
                 Section("About") {
                     Link("Privacy policy", destination: Backend.webBase.appending(path: "privacy"))
                     Link("Terms of service", destination: Backend.webBase.appending(path: "terms"))
