@@ -26,15 +26,27 @@ nonisolated struct Profile: Decodable, Sendable {
     let intent: String?
     let themeMode: String?
     let graceDaysUsed: [String]?
+    let streakFreezes: Int?
+    let graceAwardedOn: String?
+    let dailySpend: Double?
+    let bio: String?
+    let reminderHour: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, intent
+        case id, intent, bio
         case displayName = "display_name"
         case avatarUrl = "avatar_url"
         case cleanDate = "clean_date"
         case themeMode = "theme_mode"
         case graceDaysUsed = "grace_days_used"
+        case streakFreezes = "streak_freezes"
+        case graceAwardedOn = "grace_awarded_on"
+        case dailySpend = "daily_spend"
+        case reminderHour = "reminder_hour"
     }
+
+    /// Recovery features show for people in recovery, and for anyone who has not said otherwise.
+    var inRecovery: Bool { cleanDate != nil || intent == nil || intent == "recovery" }
 
     var firstName: String { (displayName ?? "").split(separator: " ").first.map(String.init) ?? "" }
 }

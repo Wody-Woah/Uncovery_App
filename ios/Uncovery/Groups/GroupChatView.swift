@@ -186,7 +186,7 @@ final class ChatModel {
         var quote = ""
         if let r = replyTo {
             let who = r.isSystem ? "Today\u{2019}s question" : firstName(r.userId)
-            quote = "> \(who): \(String(r.content.replacingOccurrences(of: "\n", with: " ").prefix(140)))\n\n"
+            quote = "> \(who): \(String(r.body.replacingOccurrences(of: "\n", with: " ").prefix(140)))\n\n"
         }
         let t = Dates.bookToday()
         do {
@@ -225,8 +225,12 @@ final class ChatModel {
     }
 
     func edit(_ m: GroupMessage, to text: String) async {
-        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, let i = messages.firstIndex(where: { $0.id == m.id }) else { return }
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty, let i = messages.firstIndex(where: { $0.id == m.id }) else { return }
+        // A reply keeps its quoted line; only the person's own words are edited.
+        var prefix = ""
+        if m.quoted != nil, let r = m.content.range(of: "\n\n") { prefix = String(m.content[..<r.upperBound]) }
+        let body = prefix + typed
         let now = ISODate.now()
         do {
             try await supabase.from("group_messages").update(["content": body, "updated_at": now])
@@ -324,7 +328,7 @@ struct GroupChatView: View {
             }
         }
         .task {
-            model.uid = session.user?.id.uuidString ?? ""
+            model.uid = session.user?.id.uuidString.lowercased() ?? ""
             await model.load()
             await model.subscribe()
             await session.markRead(groupId)
@@ -335,7 +339,7 @@ struct GroupChatView: View {
                 await session.markRead(groupId)
             }
         }
-        .sheet(item: $editing) { m in EditMessageSheet(original: m.content) { await model.edit(m, to: $0) } }
+        .sheet(item: $editing) { m in EditMessageSheet(original: m.body) { await model.edit(m, to: $0) } }
         .sheet(item: $reporting) { m in ReportSheet(message: m) { reason, note in await model.report(m, reason: reason, note: note) } }
         .confirmationDialog("Delete this message?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -490,7 +494,7 @@ struct GroupChatView: View {
         }
         Divider()
         Button("Reply", systemImage: "arrowshape.turn.up.left") { replyTo = m; composerFocused = true }
-        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.content; show("Copied") }
+        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.body; show("Copied") }
         if own {
             Button("Edit", systemImage: "pencil") { editing = m }
             Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = m }

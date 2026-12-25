@@ -14,10 +14,36 @@ struct RootView: View {
             case .signedOut:
                 LoginView()
             case .signedIn:
-                MainTabView()
+                SignedInView()
             }
         }
         .animation(.easeInOut(duration: 0.25), value: session.state)
+    }
+}
+
+/// New accounts see onboarding once (user_flags.has_seen_onboarding), then the tabs.
+struct SignedInView: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.palette) private var palette
+    @State private var needsOnboarding: Bool?
+
+    var body: some View {
+        Group {
+            switch needsOnboarding {
+            case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.ground)
+            case true?: OnboardingView { withAnimation { needsOnboarding = false } }
+            case false?: MainTabView()
+            }
+        }
+        .task(id: session.user?.id) {
+            guard let uid = session.user?.id.uuidString.lowercased() else { return }
+            #if DEBUG
+            // Screenshots from the command line without finishing onboarding: -skipOnboarding.
+            if ProcessInfo.processInfo.arguments.contains("-skipOnboarding") { needsOnboarding = false; return }
+            #endif
+            let flags = await UserFlags.get(uid)
+            needsOnboarding = !(flags?.has_seen_onboarding ?? false)
+        }
     }
 }
 
@@ -36,16 +62,14 @@ struct MainTabView: View {
                 TodayView()
             }
             Tab("Journey", systemImage: "chart.line.uptrend.xyaxis", value: .journey) {
-                ComingSoonView(title: "Journey", icon: "chart.line.uptrend.xyaxis",
-                               detail: "Clean time, streaks, badges and the calendar arrive in phase 3.")
+                JourneyView()
             }
             Tab("Groups", systemImage: "person.2.fill", value: .groups) {
                 GroupsView()
             }
             .badge(session.unreadTotal)
             Tab("Journal", systemImage: "book.closed.fill", value: .journal) {
-                ComingSoonView(title: "Journal", icon: "book.closed.fill",
-                               detail: "Your notes and reflections arrive in phase 3.")
+                JournalView()
             }
             Tab("More", systemImage: "ellipsis.circle.fill", value: .more) {
                 MoreView()

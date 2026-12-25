@@ -61,7 +61,7 @@ final class AppSession {
     }
 
     func refreshUnread() async {
-        guard let uid = user?.id.uuidString else { return }
+        guard let uid = user?.id.uuidString.lowercased() else { return }
         guard let receipts: [ReceiptRow] = try? await supabase.from("group_read_receipts")
             .select("group_id, last_read_at").eq("user_id", value: uid).execute().value else { return }
         var next: [String: Int] = [:]
@@ -85,7 +85,7 @@ final class AppSession {
     /// Opening a group clears its badge right away, then saves the receipt.
     func markRead(_ groupId: String) async {
         unreadByGroup[groupId] = 0
-        guard let uid = user?.id.uuidString else { return }
+        guard let uid = user?.id.uuidString.lowercased() else { return }
         _ = try? await supabase.from("group_read_receipts")
             .upsert(["user_id": uid, "group_id": groupId, "last_read_at": ISODate.now()], onConflict: "user_id,group_id")
             .execute()

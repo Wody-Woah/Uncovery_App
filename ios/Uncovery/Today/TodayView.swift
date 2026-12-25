@@ -8,6 +8,11 @@ struct ReaderRoute: Hashable {
     let isToday: Bool
 }
 
+struct MilestoneItem: Identifiable {
+    let m: CleanTime.Milestone
+    var id: Int { m.days }
+}
+
 struct GroupActivity {
     let id: String
     let name: String
@@ -36,6 +41,9 @@ struct TodayView: View {
     @State private var update: AuthorUpdate?
     @State private var updateIsNew = false
     @State private var showCrisis = false
+    @State private var showCheckIn = false
+    @State private var checkedInToday = true
+    @State private var milestone: CleanTime.Milestone?
 
     private var et: (year: Int, month: Int, day: Int) { Dates.bookToday() }
     private var today: String { Dates.localDateString() }
@@ -57,6 +65,7 @@ struct TodayView: View {
                         } else {
                             emptyCard
                         }
+                        if isEvening && !checkedInToday { checkInCard }
                         tiles
                         supportStrip
                         groupRow
@@ -77,7 +86,11 @@ struct TodayView: View {
                 }
                 #endif
             }
-            .sheet(isPresented: $showCrisis) { CrisisSheet() }
+            .fullScreenCover(isPresented: $showCrisis) { SupportView() }
+            .fullScreenCover(isPresented: $showCheckIn, onDismiss: { Task { await load() } }) { CheckInView() }
+            .fullScreenCover(item: Binding(get: { milestone.map { MilestoneItem(m: $0) } }, set: { if $0 == nil { milestone = nil } })) { item in
+                MilestoneView(days: item.m.days, label: item.m.label)
+            }
             .navigationDestination(for: ChatRoute.self) { route in
                 GroupChatView(groupId: route.groupId, onLeave: { path = NavigationPath(); Task { await load() } })
             }
@@ -93,19 +106,32 @@ struct TodayView: View {
 
     // MARK: - Sections
 
+    /// Date eyebrow over a large greeting, the pattern Apple uses on App Store Today and Fitness.
+    /// The avatar sits where the other tabs keep their toolbar button, so every tab title lines up.
     private var header: some View {
         let hour = Calendar.current.component(.hour, from: .now)
         let name = session.profile?.firstName ?? ""
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(Dates.longDate().uppercased())
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(palette.isDark ? palette.muted : palette.sunrise)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center) {
+                Text(Dates.longDate().uppercased())
+                    .font(.system(size: 12, weight: .semibold))
+                    .tracking(1.4)
+                    .foregroundStyle(palette.isDark ? palette.muted : palette.sunrise)
+                Spacer()
+                NavigationLink { ProfileEditView() } label: {
+                    Avatar(url: session.profile?.avatarUrl, name: name.isEmpty ? session.user?.email : session.profile?.displayName, size: 38)
+                        .overlay(Circle().stroke(palette.lineStrong, lineWidth: 1))
+                }
+                .accessibilityLabel("Your profile")
+            }
             Text("\(Dates.greeting(hour: hour))\(name.isEmpty ? "" : ", \(name)").")
-                .font(.serif(26))
+                .font(.serif(32))
                 .foregroundStyle(palette.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
         }
-        .padding(.top, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
     }
 
     private func heroCard(_ d: DevotionPreview) -> some View {
@@ -205,9 +231,12 @@ struct TodayView: View {
                     }
                 }
             } else if session.profile?.intent == nil || session.profile?.intent == "recovery" {
-                tile(icon: "leaf.fill", tint: palette.isDark ? palette.gold : palette.steel, label: "Days clean", value: "—", unit: nil) {
-                    Text("Add your clean date on the web for now").font(.caption.weight(.medium)).foregroundStyle(palette.link)
+                NavigationLink { ProfileEditView() } label: {
+                    tile(icon: "leaf.fill", tint: palette.isDark ? palette.gold : palette.steel, label: "Days clean", value: "—", unit: nil) {
+                        Text("Add your clean date").font(.caption.weight(.medium)).foregroundStyle(palette.link)
+                    }
                 }
+                .buttonStyle(.plain)
             } else {
                 let year = reads.filter { $0.hasPrefix("\(et.year)-") }.count
                 tile(icon: "book.fill", tint: palette.steel, label: "This year", value: "\(year)", unit: nil) {
@@ -261,6 +290,30 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(16)
         .cardSurface()
+    }
+
+    private var isEvening: Bool {
+        let h = Calendar.current.component(.hour, from: .now)
+        return h >= 19 || h < 5
+    }
+
+    private var checkInCard: some View {
+        Button { showCheckIn = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "moon.stars.fill").font(.title3).foregroundStyle(Palette.light.gold)
+                    .frame(width: 44, height: 44).background(.white.opacity(0.12), in: .rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Close the day").font(.headline).foregroundStyle(.white)
+                    Text("A 30-second evening check-in. Private.").font(.caption).foregroundStyle(.white.opacity(0.75))
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.white.opacity(0.7))
+            }
+            .padding(16)
+            .background(LinearGradient(colors: [Color(hex: 0x2A5280), Color(hex: 0x1E3A52)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: .rect(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
     }
 
     private var supportStrip: some View {
@@ -367,6 +420,8 @@ struct TodayView: View {
 
     private func load() async {
         guard let userId = session.user?.id else { return }
+        // Grace days and milestones read the profile; on a cold start it may not have arrived yet.
+        if session.profile == nil { await session.loadProfile() }
         let m = et.month, d = et.day
         async let dev: DevotionPreview? = try? supabase.from("devotions")
             .select("title, verse_reference, body")
@@ -387,8 +442,27 @@ struct TodayView: View {
         reads = (await readRows ?? []).map(\.read_on)
         loaded = true
 
-        async let a: GroupActivity? = loadActivity(uid: userId.uuidString)
-        async let u: Void = loadUpdate(uid: userId.uuidString)
+        // Grace days: spend one on a missed yesterday, earn one every 7 reads.
+        let uid = userId.uuidString.lowercased()
+        if let before = session.profile {
+            let g = await Grace.apply(userId: uid, reads: reads, profile: before, today: today)
+            if g.banked != (before.streakFreezes ?? 0) || g.spentOn != nil { await session.loadProfile() }
+        }
+
+        // check_ins arrives with migration 0003; without it the evening card stays hidden.
+        if let c = try? await supabase.from("check_ins").select("checkin_date", head: true, count: .exact)
+            .eq("user_id", value: uid).eq("checkin_date", value: today).execute().count {
+            checkedInToday = c > 0
+        }
+
+        // A clean-time milestone reached today, shown once.
+        if let clean = session.profile?.cleanDate, let m = CleanTime.today(clean, today: today) {
+            let shown = await UserFlags.get(uid)?.shown_clean_milestones ?? []
+            if !shown.contains(m.days) { milestone = m }
+        }
+
+        async let a: GroupActivity? = loadActivity(uid: userId.uuidString.lowercased())
+        async let u: Void = loadUpdate(uid: userId.uuidString.lowercased())
         activity = await a
         await u
     }
@@ -413,7 +487,7 @@ struct TodayView: View {
         var lastLine: String?
         if let m = last, m.groupId == gid {
             let who = m.isSystem ? "Today\u{2019}s question" : m.userId == uid ? "You" : (pmap[m.userId ?? ""]?.firstName ?? "Someone")
-            lastLine = "\(who): \u{201C}\(m.content.replacingOccurrences(of: "\n", with: " "))\u{201D}"
+            lastLine = "\(who): \u{201C}\(m.body.replacingOccurrences(of: "\n", with: " "))\u{201D}"
         }
         return GroupActivity(id: group.id, name: group.name, memberCount: (await mem ?? []).count,
                              readers: readIds.compactMap { pmap[$0] }, last: lastLine)
@@ -436,7 +510,7 @@ struct TodayView: View {
     }
 
     private func markUpdateRead(_ id: String) async {
-        guard updateIsNew, let uid = session.user?.id.uuidString else { return }
+        guard updateIsNew, let uid = session.user?.id.uuidString.lowercased() else { return }
         updateIsNew = false
         struct Flags: Decodable { let read_update_ids: [String]? }
         let f: Flags? = try? await supabase.from("user_flags").select("read_update_ids").eq("user_id", value: uid).limit(1).single().execute().value

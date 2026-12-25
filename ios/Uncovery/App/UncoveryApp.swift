@@ -5,6 +5,7 @@ import Supabase
 struct UncoveryApp: App {
     @State private var session = AppSession()
     @State private var theme = ThemeStore()
+    @State private var lock = AppLock()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -12,6 +13,7 @@ struct UncoveryApp: App {
             RootView()
                 .environment(session)
                 .environment(theme)
+                .environment(lock)
                 .environment(\.palette, theme.palette)
                 .preferredColorScheme(theme.colorScheme)
                 .tint(theme.palette.accent)
@@ -29,6 +31,7 @@ struct UncoveryApp: App {
                 .onOpenURL { url in supabase.auth.handle(url) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { theme.refresh() }
+                    if phase == .background { lock.lock() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
                     theme.refresh()

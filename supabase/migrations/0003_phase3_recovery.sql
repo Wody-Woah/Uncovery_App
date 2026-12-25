@@ -101,7 +101,7 @@ create policy "Users manage own check-ins" on public.check_ins
 
 -- ---------------------------------------------------------------------------
 -- milestone_quotes: "What others felt at N days" on the milestone screen.
--- Anonymised starter lines; edit in the admin SQL editor (an admin page can come later).
+-- Real quotes only, added by an admin with the member's permission.
 -- ---------------------------------------------------------------------------
 create table if not exists public.milestone_quotes (
   id         uuid primary key default gen_random_uuid(),
@@ -124,15 +124,5 @@ create policy "Admins manage milestone quotes" on public.milestone_quotes
   using (exists (select 1 from public.admins a where a.user_id = auth.uid()))
   with check (exists (select 1 from public.admins a where a.user_id = auth.uid()));
 
-insert into public.milestone_quotes (days, quote)
-select * from (values
-  (1,   'Day one was the longest day of my life. I kept telling myself: just get to bed clean. I did.'),
-  (7,   'The first week I counted hours. By the end of it I was counting mornings I did not dread.'),
-  (30,  'At thirty days my hands stopped shaking and my sister started answering my calls again.'),
-  (60,  'Two months in I laughed at something and realised I meant it.'),
-  (90,  'Ninety days was the first time I believed this could be my actual life and not a pause from it.'),
-  (180, 'Six months. I started showing up for other people instead of only asking them to show up for me.'),
-  (210, 'Around here I stopped counting days to survive and started counting them to remember.'),
-  (365, 'A year ago I could not imagine a year. Now I cannot imagine going back.')
-) as v(days, quote)
-where not exists (select 1 from public.milestone_quotes);
+-- No seed rows: quotes must be real, shared with permission. Add them as they come in.
+

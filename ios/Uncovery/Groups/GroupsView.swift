@@ -205,7 +205,7 @@ struct GroupsView: View {
     // MARK: - Data
 
     private func load() async {
-        guard let uid = session.user?.id.uuidString else { return }
+        guard let uid = session.user?.id.uuidString.lowercased() else { return }
         let t = Dates.bookToday()
         async let memberRows: [GroupIdRow]? = try? supabase.from("group_members").select("group_id").eq("user_id", value: uid).execute().value
         async let publicRes: [ChatGroup]? = try? supabase.from("groups").select("id, name, description, is_public").eq("is_public", value: true).execute().value
@@ -263,7 +263,7 @@ struct GroupsView: View {
         var next: [String: (String, String, String)] = [:]
         for m in latest {
             let who = m.isSystem ? "Today\u{2019}s question" : m.userId == uid ? "You" : (names[m.userId ?? ""] ?? "Someone")
-            next[m.groupId] = (who, m.content, m.createdAt)
+            next[m.groupId] = (who, m.body, m.createdAt)
         }
         lastMessages = next.mapValues { (name: $0.0, text: $0.1, at: $0.2) }
     }
@@ -305,7 +305,7 @@ struct GroupsView: View {
     }
 
     private func join(_ g: ChatGroup) async {
-        guard let uid = session.user?.id.uuidString else { return }
+        guard let uid = session.user?.id.uuidString.lowercased() else { return }
         let ban: [GroupIdRow] = (try? await supabase.from("group_bans").select("group_id").eq("group_id", value: g.id).eq("user_id", value: uid).execute().value) ?? []
         guard ban.isEmpty else { return }
         _ = try? await supabase.from("group_members").insert(["group_id": g.id, "user_id": uid, "role": "member"]).execute()
@@ -406,7 +406,7 @@ struct CreateGroupView: View {
     }
 
     private func create() async {
-        guard let uid = session.user?.id.uuidString else { return }
+        guard let uid = session.user?.id.uuidString.lowercased() else { return }
         busy = true
         defer { busy = false }
         // Client-side id avoids a 403 on select-after-insert (CLAUDE.md).
@@ -463,7 +463,7 @@ struct JoinGroupView: View {
     }
 
     private func join() async {
-        guard let uid = session.user?.id.uuidString else { return }
+        guard let uid = session.user?.id.uuidString.lowercased() else { return }
         busy = true
         defer { busy = false }
         error = nil

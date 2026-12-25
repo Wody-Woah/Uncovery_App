@@ -10,6 +10,7 @@ struct BlockedPeopleView: View {
 
     var body: some View {
         List {
+            Group {
             if loaded && people.isEmpty {
                 Text("You haven\u{2019}t blocked anyone.").foregroundStyle(palette.muted)
             }
@@ -22,6 +23,8 @@ struct BlockedPeopleView: View {
                         .buttonStyle(.glass)
                 }
             }
+                    }
+            .listRowBackground(palette.card)
         }
         .scrollContentBackground(.hidden)
         .background(palette.ground)
@@ -30,7 +33,7 @@ struct BlockedPeopleView: View {
     }
 
     private func load() async {
-        guard let uid = session.user?.id.uuidString else { return }
+        guard let uid = session.user?.id.uuidString.lowercased() else { return }
         let rows: [BlockedRow] = (try? await supabase.from("blocked_users").select("blocked_id").eq("user_id", value: uid).execute().value) ?? []
         let ids = rows.map(\.blocked_id)
         people = ids.isEmpty ? [] :
@@ -39,7 +42,7 @@ struct BlockedPeopleView: View {
     }
 
     private func unblock(_ id: String) async {
-        guard let uid = session.user?.id.uuidString else { return }
+        guard let uid = session.user?.id.uuidString.lowercased() else { return }
         _ = try? await supabase.from("blocked_users").delete().eq("user_id", value: uid).eq("blocked_id", value: id).execute()
         people.removeAll { $0.id == id }
     }
@@ -57,6 +60,7 @@ struct DeleteAccountView: View {
 
     var body: some View {
         Form {
+            Group {
             Section {
                 Text("This permanently deletes your account and everything you created: your profile, reading history, bookmarks, notes, journal, check-ins and group messages. Groups you started pass to the longest-standing member. This cannot be undone.")
                     .foregroundStyle(palette.ink)
@@ -75,6 +79,8 @@ struct DeleteAccountView: View {
                     .font(.footnote)
                     .foregroundStyle(palette.muted)
             }
+                    }
+            .listRowBackground(palette.card)
         }
         .scrollContentBackground(.hidden)
         .background(palette.ground)

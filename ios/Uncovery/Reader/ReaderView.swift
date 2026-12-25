@@ -117,9 +117,16 @@ struct ReaderView: View {
                 // End of the reading: counts the day once it is half on screen.
                 Group {
                     if marked {
-                        Label(route.isToday ? "Today counted toward your streak" : "Marked as read", systemImage: "checkmark.circle.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(palette.accent)
+                        VStack(spacing: 14) {
+                            Label(route.isToday ? "Today counted toward your streak" : "Marked as read", systemImage: "checkmark.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                            NavigationLink { ReflectView(route: route) } label: {
+                                Label("Reflect on today\u{2019}s question", systemImage: "text.bubble")
+                                    .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 34)
+                            }
+                            .buttonStyle(.glassProminent).tint(palette.steel).controlSize(.large)
+                        }
                     } else {
                         Text(route.isToday ? "Read to the end to count today toward your streak." : "Read to the end to mark this day.")
                             .font(.caption)
@@ -144,6 +151,7 @@ struct ReaderView: View {
         } action: { _, value in
             progress = value
         }
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .safeAreaInset(edge: .top, spacing: 0) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -153,7 +161,8 @@ struct ReaderView: View {
             }
             .frame(height: 3)
             .padding(.horizontal, 20)
-            .padding(.bottom, 4)
+            .padding(.bottom, 6)
+            .background(palette.ground)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar(d) }
     }
@@ -163,7 +172,7 @@ struct ReaderView: View {
         return GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
                 Button {
-                    speech.toggle(text: listenText(d))
+                    speech.toggle(sections: listenSections(d))
                 } label: {
                     Label(speech.speaking ? "Stop" : "Listen", systemImage: speech.speaking ? "stop.fill" : "play.fill")
                         .font(.subheadline.weight(.semibold))
@@ -210,10 +219,13 @@ struct ReaderView: View {
         return s
     }
 
-    private func listenText(_ d: Devotion) -> String {
-        [d.title, d.verseText ?? "", d.verseReference, d.body, d.prayer.map { "A prayer. \($0)" } ?? ""]
-            .filter { !$0.isEmpty }
-            .joined(separator: ".\n")
+    /// Title, verse, each paragraph, then the prayer, each spoken with a short pause after it.
+    private func listenSections(_ d: Devotion) -> [String] {
+        var parts = [d.title]
+        if let v = d.verseText, !v.isEmpty { parts.append("\(v) \(d.verseReference.replacingOccurrences(of: ":", with: ", verse "))") }
+        parts += Reading.paragraphs(d.body)
+        if let p = d.prayer, !p.isEmpty { parts.append("Let\u{2019}s pray. \(p)") }
+        return parts
     }
 
     private func shareText(_ d: Devotion) -> String {
@@ -258,7 +270,7 @@ struct ReaderView: View {
         defer { marking = false }
         let t = Dates.bookToday()
         let row: [String: AnyJSON] = [
-            "user_id": .string(userId.uuidString), "month": .integer(route.month), "day": .integer(route.day),
+            "user_id": .string(userId.uuidString.lowercased()), "month": .integer(route.month), "day": .integer(route.day),
             "year": .integer(t.year), "read_on": .string(Dates.localDateString()),
         ]
         do {
@@ -287,7 +299,7 @@ struct ReaderView: View {
                     .execute()
             } else {
                 try await supabase.from("bookmarks")
-                    .insert(["user_id": AnyJSON.string(userId.uuidString), "month": .integer(route.month), "day": .integer(route.day)])
+                    .insert(["user_id": AnyJSON.string(userId.uuidString.lowercased()), "month": .integer(route.month), "day": .integer(route.day)])
                     .execute()
             }
         } catch {
@@ -296,34 +308,85 @@ struct ReaderView: View {
     }
 }
 
-/// "Listen" with the system voice; plays even when the ringer is silent.
+/// "Listen": reads the devotion section by section with the best voice on the phone.
+/// Apps can't download voices, but iOS has free Enhanced and Premium voices people can add in
+/// Settings, and this picks them up automatically (or the one chosen in More → Reading voice).
 @Observable
 final class SpeechReader: NSObject, AVSpeechSynthesizerDelegate {
+    static let voiceKey = "uncovery_voice_id"
     private(set) var speaking = false
     @ObservationIgnored private let synth = AVSpeechSynthesizer()
+    @ObservationIgnored private var pending = 0
 
     override init() {
         super.init()
         synth.delegate = self
     }
 
-    func toggle(text: String) {
+    /// English voices on this phone, best first.
+    static func voices() -> [AVSpeechSynthesisVoice] {
+        let lang = Locale.current.language.languageCode?.identifier ?? "en"
+        let region = Locale.current.region?.identifier ?? "US"
+        let systemDefault = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())?.identifier
+        return AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix(lang == "en" ? "en" : lang) && !$0.voiceTraits.contains(.isNoveltyVoice) }
+            .sorted {
+                if $0.quality.rawValue != $1.quality.rawValue { return $0.quality.rawValue > $1.quality.rawValue }
+                // Same quality: the phone's own default voice first (usually Samantha), then the local accent.
+                if ($0.identifier == systemDefault) != ($1.identifier == systemDefault) { return $0.identifier == systemDefault }
+                let a = $0.language.hasSuffix(region), b = $1.language.hasSuffix(region)
+                if a != b { return a }
+                return $0.name < $1.name
+            }
+    }
+
+    static func preferredVoice() -> AVSpeechSynthesisVoice? {
+        if let id = UserDefaults.standard.string(forKey: voiceKey), let v = AVSpeechSynthesisVoice(identifier: id) { return v }
+        return voices().first
+    }
+
+    static func qualityLabel(_ v: AVSpeechSynthesisVoice) -> String {
+        switch v.quality {
+        case .premium: "Premium"
+        case .enhanced: "Enhanced"
+        default: "Basic"
+        }
+    }
+
+    func toggle(sections: [String]) {
         if speaking { stop(); return }
+        speak(sections)
+    }
+
+    func speak(_ sections: [String], voice: AVSpeechSynthesisVoice? = nil) {
+        synth.stopSpeaking(at: .immediate)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
-        let u = AVSpeechUtterance(string: text)
-        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
-        synth.speak(u)
-        speaking = true
+        let v = voice ?? Self.preferredVoice()
+        let parts = sections.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        pending = parts.count
+        for (i, text) in parts.enumerated() {
+            let u = AVSpeechUtterance(string: text)
+            u.voice = v
+            // Premium voices sound natural at the default rate; basic ones a touch slower.
+            u.rate = AVSpeechUtteranceDefaultSpeechRate * (v?.quality == .default ? 0.92 : 0.98)
+            u.postUtteranceDelay = i == 0 ? 0.6 : 0.45
+            synth.speak(u)
+        }
+        speaking = !parts.isEmpty
     }
 
     func stop() {
         synth.stopSpeaking(at: .immediate)
+        pending = 0
         speaking = false
     }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-        Task { @MainActor in self.speaking = false }
+        Task { @MainActor in
+            self.pending -= 1
+            if self.pending <= 0 { self.speaking = false }
+        }
     }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {

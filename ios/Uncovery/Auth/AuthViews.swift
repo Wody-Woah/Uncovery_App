@@ -95,7 +95,7 @@ struct SignupView: View {
                 data: ["display_name": .string(name)]
             )
             _ = try? await supabase.from("profiles")
-                .upsert(["id": res.user.id.uuidString, "display_name": name], onConflict: "id")
+                .upsert(["id": res.user.id.uuidString.lowercased(), "display_name": name], onConflict: "id")
                 .execute()
             if res.session == nil {
                 notice = "Check your email for a confirmation link, then sign in."

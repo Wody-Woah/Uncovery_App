@@ -35,6 +35,7 @@ targets:
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID keeps your journal and check-ins private."
     info:
       path: Uncovery/Info.plist
       properties:
@@ -44,3 +45,27 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.uncoverydevotional.app
             CFBundleURLSchemes: [uncovery]
+  UncoveryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UncoveryUITests
+    dependencies:
+      - target: Uncovery
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        TEST_TARGET_NAME: Uncovery
+        PRODUCT_BUNDLE_IDENTIFIER: com.uncoverydevotional.app.uitests
+schemes:
+  Uncovery:
+    build:
+      targets:
+        Uncovery: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - UncoveryUITests

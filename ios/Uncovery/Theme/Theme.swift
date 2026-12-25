@@ -98,6 +98,9 @@ final class ThemeStore {
 
     func adopt(profile: Profile) {
         userId = profile.id
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uncovery_theme_mode") { return }
+        #endif
         if let saved = profile.themeMode.flatMap(ThemeMode.init(rawValue:)), saved != mode { mode = saved }
     }
 

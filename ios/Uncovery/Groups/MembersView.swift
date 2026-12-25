@@ -15,6 +15,7 @@ struct MembersView: View {
 
     var body: some View {
         List {
+            Group {
             if let g = model.group, !g.community, let code = g.inviteCode {
                 Section {
                     HStack {
@@ -62,6 +63,8 @@ struct MembersView: View {
             Section {
                 Button("Leave group", role: .destructive) { confirmLeave = true }
             }
+                    }
+            .listRowBackground(palette.card)
         }
         .scrollContentBackground(.hidden)
         .background(palette.ground)
