@@ -1,0 +1,38 @@
+import SwiftUI
+import Supabase
+
+@main
+struct UncoveryApp: App {
+    @State private var session = AppSession()
+    @State private var theme = ThemeStore()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(session)
+                .environment(theme)
+                .environment(\.palette, theme.palette)
+                .preferredColorScheme(theme.colorScheme)
+                .tint(theme.palette.accent)
+                .task {
+                    session.onProfileLoaded = { [theme] profile in theme.adopt(profile: profile) }
+                    await session.start()
+                }
+                .task {
+                    // Clock mode flips at 5:00 and 19:00 without the app restarting.
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(60))
+                        theme.refresh()
+                    }
+                }
+                .onOpenURL { url in supabase.auth.handle(url) }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { theme.refresh() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    theme.refresh()
+                }
+        }
+    }
+}

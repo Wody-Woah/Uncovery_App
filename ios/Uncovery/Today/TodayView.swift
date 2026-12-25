@@ -1,0 +1,306 @@
+import SwiftUI
+import Supabase
+
+struct ReaderRoute: Hashable {
+    let month: Int
+    let day: Int
+    /// Today's devotion: reading it counts toward the streak.
+    let isToday: Bool
+}
+
+nonisolated struct DevotionPreview: Decodable, Sendable {
+    let title: String
+    let verse_reference: String
+    let body: String
+}
+
+/// Home (`/today`) phase 1 slice: greeting, today's devotion, streak and clean-time tiles.
+/// Group activity, the support strip, the evening check-in and From George join in later phases.
+struct TodayView: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.palette) private var palette
+    @State private var path = NavigationPath()
+    @State private var loaded = false
+    @State private var devotion: DevotionPreview?
+    @State private var themeTitle: String?
+    @State private var reads: [String] = []
+
+    private var et: (year: Int, month: Int, day: Int) { Dates.bookToday() }
+    private var today: String { Dates.localDateString() }
+    private var readToday: Bool { reads.contains(today) }
+    private var streak: Int {
+        Streaks.current(reads: reads, graceDays: session.profile?.graceDaysUsed ?? [], today: today)
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    if !loaded {
+                        skeleton
+                    } else if let devotion {
+                        if readToday { readCard(devotion) } else { heroCard(devotion) }
+                        tiles
+                    } else {
+                        emptyCard
+                        tiles
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 24)
+            }
+            .background { DawnBackdrop() }
+            .refreshable { await load() }
+            .task {
+                if !loaded { await load() }
+                #if DEBUG
+                // Lets screenshots reach the reader from the command line: launch with -openReader.
+                if ProcessInfo.processInfo.arguments.contains("-openReader"), path.isEmpty {
+                    path.append(ReaderRoute(month: et.month, day: et.day, isToday: true))
+                }
+                #endif
+            }
+            .navigationDestination(for: ReaderRoute.self) { route in
+                ReaderView(route: route, onRead: { Task { await load() } })
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    // MARK: - Sections
+
+    private var header: some View {
+        let hour = Calendar.current.component(.hour, from: .now)
+        let name = session.profile?.firstName ?? ""
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(Dates.longDate().uppercased())
+                .font(.system(size: 12, weight: .semibold))
+                .tracking(1.4)
+                .foregroundStyle(palette.isDark ? palette.muted : palette.sunrise)
+            Text("\(Dates.greeting(hour: hour))\(name.isEmpty ? "" : ", \(name)").")
+                .font(.serif(26))
+                .foregroundStyle(palette.ink)
+        }
+        .padding(.top, 8)
+    }
+
+    private func heroCard(_ d: DevotionPreview) -> some View {
+        NavigationLink(value: ReaderRoute(month: et.month, day: et.day, isToday: true)) {
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear
+                    .frame(height: 110)
+                    .background {
+                        ZStack {
+                            LinearGradient(colors: [Color(hex: 0x2A5280), Palette.light.navy, Color(hex: 0x162845)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                            AsyncImage(url: themeImageURL(et.month)) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
+                            LinearGradient(colors: [Palette.light.navy.opacity(0.3), Palette.light.navy.opacity(0.5), Palette.light.navy],
+                                           startPoint: .top, endPoint: .bottom)
+                        }
+                    }
+                    .overlay(alignment: .top) {
+                        HStack(alignment: .top) {
+                            Eyebrow(text: "Today\(themeTitle.map { " · \($0)" } ?? "") · Day \(Dates.dayOfYear(month: et.month, day: et.day)) of 365",
+                                    color: .white.opacity(0.8))
+                            Spacer()
+                            Text("\(Reading.minutes(d.body)) min")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .glassEffect(.clear, in: .capsule)
+                        }
+                        .padding(16)
+                    }
+                    .clipped()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(d.title)
+                            .font(.serif(21))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.leading)
+                        Text(d.verse_reference)
+                            .font(.footnote)
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    HStack(spacing: 8) {
+                        Text("Read today\u{2019}s devotion")
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.light.navy)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(.white, in: .rect(cornerRadius: 12))
+                }
+                .padding(18)
+            }
+            .background(palette.navy)
+            .clipShape(.rect(cornerRadius: 20))
+            .shadow(color: .black.opacity(0.22), radius: 15, y: 10)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func readCard(_ d: DevotionPreview) -> some View {
+        NavigationLink(value: ReaderRoute(month: et.month, day: et.day, isToday: true)) {
+            HStack(spacing: 12) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(width: 36, height: 36)
+                    .background(Palette.light.navy.opacity(0.1), in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Read today · \(d.title)").font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("Read it again, or revisit your note").font(.caption).foregroundStyle(Palette.light.steel)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Palette.light.steel)
+            }
+            .foregroundStyle(Palette.light.navy)
+            .padding(14)
+            .background(Color(hex: 0xF7F1E6), in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var tiles: some View {
+        HStack(spacing: 12) {
+            streakTile
+            if let clean = session.profile?.cleanDate {
+                let local = Dates.localDateString()
+                let days = CleanTime.daysClean(clean, today: local)
+                let next = CleanTime.next(clean, today: local)
+                tile(icon: "leaf.fill", tint: palette.isDark ? palette.gold : palette.steel, label: "Days clean",
+                     value: days.formatted(), unit: nil) {
+                    if let next {
+                        let span = max(1, days + next.daysAway)
+                        ProgressBar(value: Double(days) / Double(span), tint: palette.isDark ? palette.gold : palette.steel)
+                        Text("\(next.daysAway) \(next.daysAway == 1 ? "day" : "days") to \(next.label)")
+                            .font(.caption.weight(.medium)).foregroundStyle(palette.muted)
+                    } else {
+                        Text("since \(CleanTime.since(clean))").font(.caption.weight(.medium)).foregroundStyle(palette.muted)
+                    }
+                }
+            } else if session.profile?.intent == nil || session.profile?.intent == "recovery" {
+                tile(icon: "leaf.fill", tint: palette.isDark ? palette.gold : palette.steel, label: "Days clean", value: "—", unit: nil) {
+                    Text("Add your clean date on the web for now").font(.caption.weight(.medium)).foregroundStyle(palette.link)
+                }
+            } else {
+                let year = reads.filter { $0.hasPrefix("\(et.year)-") }.count
+                tile(icon: "book.fill", tint: palette.steel, label: "This year", value: "\(year)", unit: nil) {
+                    Text("days read").font(.caption.weight(.medium)).foregroundStyle(palette.muted)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Streak number plus the last seven days as dots, today outlined.
+    private var streakTile: some View {
+        let readSet = Set(reads + (session.profile?.graceDaysUsed ?? []))
+        let days = (0..<7).reversed().map { Dates.addDays(today, -$0) }
+        return tile(icon: "flame.fill", tint: palette.sunrise, label: "Streak",
+                    value: "\(streak)", unit: streak == 1 ? "day" : "days") {
+            HStack(spacing: 5) {
+                ForEach(days, id: \.self) { d in
+                    Circle()
+                        .fill(readSet.contains(d) ? palette.sunrise : palette.steel.opacity(palette.isDark ? 0.25 : 0.15))
+                        .overlay(Circle().stroke(d == today && !readSet.contains(d) ? palette.sunrise : .clear, lineWidth: 1.5))
+                        .frame(width: 9, height: 9)
+                }
+            }
+            .padding(.vertical, 3)
+            Text(readToday ? "Today counted" : "Read today to keep it")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(readToday ? palette.sunrise : palette.muted)
+        }
+    }
+
+    private func tile<Footer: View>(icon: String, tint: Color, label: String, value: String, unit: String?,
+                                    @ViewBuilder footer: () -> Footer) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 26, height: 26)
+                    .background(tint.opacity(palette.isDark ? 0.18 : 0.13), in: .circle)
+                Eyebrow(text: label, color: palette.muted).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).font(.serif(32)).monospacedDigit()
+                if let unit { Text(unit).font(.subheadline.weight(.medium)).foregroundStyle(palette.muted) }
+            }
+            .foregroundStyle(palette.ink)
+            Spacer(minLength: 0)
+            footer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(16)
+        .cardSurface()
+    }
+
+    private var emptyCard: some View {
+        Text("No devotion for today yet.")
+            .font(.subheadline)
+            .foregroundStyle(palette.muted)
+            .frame(maxWidth: .infinity)
+            .padding(24)
+            .cardSurface()
+    }
+
+    private var skeleton: some View {
+        VStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 20).fill(palette.card).frame(height: 230)
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 16).fill(palette.card).frame(height: 96)
+                RoundedRectangle(cornerRadius: 16).fill(palette.card).frame(height: 96)
+            }
+        }
+        .redacted(reason: .placeholder)
+    }
+
+    // MARK: - Data
+
+    private func themeImageURL(_ month: Int) -> URL? {
+        try? supabase.storage.from("themes").getPublicURL(path: String(format: "month-%02d.jpg", month))
+    }
+
+    private func load() async {
+        guard let userId = session.user?.id else { return }
+        let m = et.month, d = et.day
+        async let dev: DevotionPreview? = try? supabase.from("devotions")
+            .select("title, verse_reference, body")
+            .eq("month", value: m).eq("day", value: d).eq("published", value: true)
+            .limit(1).single().execute().value
+        async let theme: ThemeTitleRow? = try? supabase.from("month_themes")
+            .select("theme_title").eq("month", value: m)
+            .limit(1).single().execute().value
+        async let readRows: [ReadRow]? = try? supabase.from("devotion_reads")
+            .select("read_on").eq("user_id", value: userId)
+            .order("read_on", ascending: false).limit(800)
+            .execute().value
+        // Same daily-active tracking the web home does.
+        Task { _ = try? await supabase.rpc("record_user_activity").execute() }
+
+        devotion = await dev
+        themeTitle = await theme?.theme_title
+        reads = (await readRows ?? []).map(\.read_on)
+        loaded = true
+    }
+}
+
+struct ProgressBar: View {
+    let value: Double
+    let tint: Color
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(tint.opacity(0.15))
+                Capsule().fill(tint).frame(width: max(6, geo.size.width * min(1, max(0, value))))
+            }
+        }
+        .frame(height: 5)
+        .padding(.vertical, 5)
+    }
+}
