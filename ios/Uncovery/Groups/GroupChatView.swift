@@ -240,10 +240,38 @@ final class ChatModel {
         } catch {}
     }
 
-    func delete(_ m: GroupMessage) async {
+    /// Own messages, or anyone's when the person moderates this group. A delete that RLS blocks
+    /// returns no rows rather than an error, so the message comes back if nothing was removed.
+    @discardableResult
+    func delete(_ m: GroupMessage) async -> Bool {
         let backup = messages
         messages.removeAll { $0.id == m.id }
-        do { try await supabase.from("group_messages").delete().eq("id", value: m.id).execute() } catch { messages = backup }
+        let removed: [IdOnly] = (try? await supabase.from("group_messages").delete().eq("id", value: m.id)
+            .select("id").execute().value) ?? []
+        if removed.isEmpty { messages = backup }
+        return !removed.isEmpty
+    }
+
+    /// Site admins and the group's creator can remove members; a ban also stops them rejoining
+    /// and deletes their messages here (the web's members-page behaviour).
+    func removeMember(_ id: String, ban: Bool) async -> Bool {
+        if ban {
+            // Plain insert, as on the web: group admins may insert bans but not update them (RLS).
+            do {
+                try await supabase.from("group_bans").insert(
+                    ["group_id": AnyJSON.string(groupId), "user_id": .string(id), "banned_by": .string(uid), "reason": .string("Removed by admin")]).execute()
+            } catch {
+                // Already banned (unique violation) is fine; anything else didn't go through.
+                guard "\(error)".contains("23505") else { return false }
+            }
+            _ = try? await supabase.from("group_messages").delete().eq("group_id", value: groupId).eq("user_id", value: id).execute()
+            messages.removeAll { $0.userId == id }
+        }
+        let gone: [IdOnly] = (try? await supabase.from("group_members").delete().eq("group_id", value: groupId)
+            .eq("user_id", value: id).select("user_id").execute().value) ?? []
+        // A ban that went through counts even if they had already left the group.
+        if !gone.isEmpty || ban { members.removeAll { $0 == id } }
+        return !gone.isEmpty || ban
     }
 
     func report(_ m: GroupMessage, reason: String, note: String) async -> Bool {
@@ -273,6 +301,8 @@ struct GroupChatView: View {
     var onLeave: () -> Void = {}
 
     @Environment(AppSession.self) private var session
+    /// Site admins and the person who made the group can remove anyone's message or member.
+    private var canModerate: Bool { session.isAdmin || (model.group?.createdBy != nil && model.group?.createdBy == model.uid) }
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var model: ChatModel
@@ -499,6 +529,9 @@ struct GroupChatView: View {
             Button("Edit", systemImage: "pencil") { editing = m }
             Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = m }
         } else {
+            if canModerate {
+                Button("Delete message", systemImage: "trash", role: .destructive) { confirmDelete = m }
+            }
             Button("Report message", systemImage: "exclamationmark.bubble", role: .destructive) { reporting = m }
             if let uid = m.userId {
                 Button("Block \(model.firstName(uid))", systemImage: "hand.raised", role: .destructive) { blockTarget = uid }
@@ -597,14 +630,20 @@ struct GroupChatView: View {
 struct EditMessageSheet: View {
     let original: String
     let onSave: (String) async -> Void
+    @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
 
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 TextField("Message", text: $text, axis: .vertical).lineLimit(3...10)
+                            }
+                .listRowBackground(palette.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.ground)
             .navigationTitle("Edit message")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -623,6 +662,7 @@ struct EditMessageSheet: View {
 struct ReportSheet: View {
     let message: GroupMessage
     let onSubmit: (String, String) async -> Bool
+    @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var reason: String?
     @State private var note = ""
@@ -636,8 +676,9 @@ struct ReportSheet: View {
                                            description: Text("Thank you. We review every report within 24 hours."))
                 } else {
                     Form {
+                        Group {
                         Section("Message") {
-                            Text("\u{201C}\(message.content)\u{201D}").italic().lineLimit(3).foregroundStyle(.secondary)
+                            Text("\u{201C}\(message.body)\u{201D}").italic().lineLimit(3).foregroundStyle(.secondary)
                         }
                         Section("Why are you reporting it?") {
                             ForEach(reportReasons, id: \.self) { r in
@@ -656,7 +697,11 @@ struct ReportSheet: View {
                             TextField("Anything else we should know (optional)", text: $note, axis: .vertical).lineLimit(2...4)
                         }
                         if state == 3 { Section { Text("Could not submit. Please try again.").foregroundStyle(.red) } }
+                                            }
+                        .listRowBackground(palette.card)
                     }
+                    .scrollContentBackground(.hidden)
+                    .background(palette.ground)
                 }
             }
             .navigationTitle("Report message")

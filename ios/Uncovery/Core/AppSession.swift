@@ -10,6 +10,8 @@ final class AppSession {
     private(set) var state: State = .loading
     private(set) var user: User?
     private(set) var profile: Profile?
+    /// Site admin (a row in `admins`): unlocks More → Admin and moderation in every group.
+    private(set) var isAdmin = false
     /// Unread group messages per group, from group_read_receipts (the web's SessionProvider logic).
     private(set) var unreadByGroup: [String: Int] = [:]
     var unreadTotal: Int { unreadByGroup.values.reduce(0, +) }
@@ -58,6 +60,9 @@ final class AppSession {
         } catch {
             // Keep the app usable without a profile row.
         }
+        let rows: [[String: String]] = (try? await supabase.from("admins").select("user_id")
+            .eq("user_id", value: id.uuidString.lowercased()).execute().value) ?? []
+        isAdmin = !rows.isEmpty
     }
 
     func refreshUnread() async {
@@ -99,6 +104,7 @@ final class AppSession {
     private func clear() {
         user = nil
         profile = nil
+        isAdmin = false
         unreadByGroup = [:]
         state = .signedOut
     }

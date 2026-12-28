@@ -1,4 +1,5 @@
 import SwiftUI
+import Supabase
 
 /// Settings: profile, partners, appearance, lock, account, links, sign out.
 struct MoreView: View {
@@ -6,6 +7,8 @@ struct MoreView: View {
     @Environment(ThemeStore.self) private var theme
     @Environment(AppLock.self) private var lock
     @Environment(\.palette) private var palette
+    @Environment(\.openURL) private var openURL
+    @State private var reminders = Reminders.shared
 
     var body: some View {
         @Bindable var theme = theme
@@ -31,6 +34,15 @@ struct MoreView: View {
                 }
                 .listRowBackground(palette.card)
 
+                if session.isAdmin {
+                    Section {
+                        NavigationLink { AdminView() } label: { Label("Admin", systemImage: "key") }
+                    } footer: {
+                        Text("Devotions, updates from George, reports, users and analytics.")
+                    }
+                    .listRowBackground(palette.card)
+                }
+
                 Section("Appearance") {
                     Picker("Theme", selection: Binding(get: { theme.mode }, set: { theme.choose($0) })) {
                         ForEach(ThemeMode.allCases) { Text($0.label).tag($0) }
@@ -38,12 +50,41 @@ struct MoreView: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                     NavigationLink { VoicePickerView() } label: {
-                        LabeledContent("Reading voice", value: SpeechReader.preferredVoice()?.name ?? "System")
+                        LabeledContent("Reading voice", value: Narrator.shared.currentVoiceName)
                     }
                     Picker("Reading text size", selection: $theme.textSize) {
                         Text("Small").tag(0)
                         Text("Default").tag(1)
                         Text("Large").tag(2)
+                    }
+                }
+                .listRowBackground(palette.card)
+
+                Section {
+                    Toggle(isOn: Binding(get: { reminders.enabled }, set: { on in
+                        if on { Task { await reminders.turnOn(hour: session.profile?.reminderHour ?? reminders.hour) } }
+                        else { reminders.turnOff() }
+                    })) { Label("Daily reading reminder", systemImage: "bell") }
+                    if reminders.enabled {
+                        Picker("Time", selection: Binding(get: { reminders.hour }, set: { h in
+                            Task {
+                                await reminders.setHour(h)
+                                if let uid = session.user?.id.uuidString.lowercased() {
+                                    _ = try? await supabase.from("profiles").update(["reminder_hour": h]).eq("id", value: uid).execute()
+                                }
+                            }
+                        })) {
+                            ForEach(5..<24, id: \.self) { Text(Reminders.label($0)).tag($0) }
+                        }
+                    }
+                } footer: {
+                    if reminders.denied {
+                        Button("Notifications are off for The Uncovery. Turn them on in Settings.") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
+                        .font(.footnote)
+                    } else {
+                        Text("One gentle notification a day. Days you\u{2019}ve already read are skipped.")
                     }
                 }
                 .listRowBackground(palette.card)
@@ -62,6 +103,13 @@ struct MoreView: View {
                     NavigationLink("Blocked people") { BlockedPeopleView() }
                     NavigationLink("Delete my account") { DeleteAccountView() }
                         .foregroundStyle(palette.sunrise)
+                }
+                .listRowBackground(palette.card)
+
+                Section {
+                    NavigationLink { TipJarView() } label: { Label("Support the developer", systemImage: "heart") }
+                } footer: {
+                    Text("The app is free. Tips are optional and help keep it running.")
                 }
                 .listRowBackground(palette.card)
 

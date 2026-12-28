@@ -84,6 +84,11 @@ nonisolated struct MiniProfile: Decodable, Sendable, Hashable {
 
 nonisolated struct MemberRow: Decodable, Sendable { let user_id: String; let role: String? }
 nonisolated struct GroupIdRow: Decodable, Sendable { let group_id: String }
+/// For `.select()` after a delete, to learn whether RLS let any row go.
+nonisolated struct IdOnly: Decodable, Sendable {
+    let id: String?
+    let user_id: String?
+}
 nonisolated struct GroupMemberPair: Decodable, Sendable { let group_id: String; let user_id: String }
 nonisolated struct ReactionRow: Decodable, Sendable { let message_id: String; let user_id: String; let emoji: String }
 nonisolated struct BlockedRow: Decodable, Sendable { let blocked_id: String }

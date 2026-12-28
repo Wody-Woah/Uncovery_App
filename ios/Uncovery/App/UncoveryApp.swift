@@ -21,6 +21,10 @@ struct UncoveryApp: App {
                     session.onProfileLoaded = { [theme] profile in theme.adopt(profile: profile) }
                     await session.start()
                 }
+                .task { await TipJarView.listenForTransactions() }
+                #if DEBUG
+                .task { TouchIndicator.installIfRequested() }
+                #endif
                 .task {
                     // Clock mode flips at 5:00 and 19:00 without the app restarting.
                     while !Task.isCancelled {
@@ -30,7 +34,7 @@ struct UncoveryApp: App {
                 }
                 .onOpenURL { url in supabase.auth.handle(url) }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { theme.refresh() }
+                    if phase == .active { theme.refresh(); Task { await Reminders.shared.refresh() } }
                     if phase == .background { lock.lock() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in

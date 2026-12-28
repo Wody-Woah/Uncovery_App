@@ -203,12 +203,25 @@ struct CheckInView: View {
         }
     }
 
+    /// Showcase recordings (-showCheckIn): open as a fresh check-in instead of today's saved one,
+    /// once per launch. Saving still updates today's row.
+    private static var showcaseFresh: Bool {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-showCheckIn"), !freshUsed else { return false }
+        freshUsed = true
+        return true
+        #else
+        false
+        #endif
+    }
+    private static var freshUsed = false
+
     private func load() async {
         guard let uid = session.user?.id.uuidString.lowercased() else { return }
         let rows: [CheckIn] = (try? await supabase.from("check_ins").select("checkin_date, stayed_clean, mood, gratitude, note")
             .eq("user_id", value: uid).gte("checkin_date", value: Dates.addDays(today, -14)).order("checkin_date").execute().value) ?? []
         past = rows
-        if let t = rows.first(where: { $0.checkinDate == today }) {
+        if let t = rows.first(where: { $0.checkinDate == today }), !Self.showcaseFresh {
             existing = true
             stayedClean = t.stayedClean
             mood = t.mood

@@ -1,7 +1,9 @@
 import SwiftUI
+import Network
 import Supabase
 
-/// app/onboarding, plus a theme step: intent, name, clean date (recovery only), look, quiet hour.
+/// app/onboarding, plus theme and listening steps: intent, name, clean date (recovery only), look,
+/// voice, quiet hour.
 struct OnboardingView: View {
     let onFinish: () -> Void
 
@@ -16,8 +18,12 @@ struct OnboardingView: View {
     @State private var look: ThemeMode = .dark
     @State private var reminderHour = 7
     @State private var saving = false
+    @State private var narrator = Narrator.shared
+    /// Off on cellular so nobody spends 90 MB of data without choosing to.
+    @State private var downloadVoices = true
 
-    private let total = 5
+    private let total = 6
+    private let featured = ["af_heart", "am_michael", "af_nicole", "bf_emma"]
     private var uid: String { session.user?.id.uuidString.lowercased() ?? "" }
 
     var body: some View {
@@ -67,6 +73,7 @@ struct OnboardingView: View {
             if let i = session.profile?.intent { intent = i }
             // Most people prefer dark; preview it right away so nobody is blinded on first launch.
             theme.mode = .dark
+            downloadVoices = await !Self.onCellular()
         }
     }
 
@@ -76,6 +83,7 @@ struct OnboardingView: View {
         case 2: "What should we call you?"
         case 3: "Do you have a clean date?"
         case 4: "How should it look?"
+        case 5: "Would you rather listen?"
         default: "When do you usually have a quiet minute?"
         }
     }
@@ -86,6 +94,7 @@ struct OnboardingView: View {
         case 2: "This is how your name appears to others in groups. A first name or nickname is fine."
         case 3: "We\u{2019}ll count your days and mark the milestones. You can add or change this any time, and it is never shared."
         case 4: "Dark is easy on the eyes at night. You can change this any time in More."
+        case 5: "Every devotion can be read aloud to you. Pick a voice that feels right. Tap one to hear it."
         default: "We\u{2019}ll offer a reminder at this time after your first reading. Nothing is sent until you say yes."
         }
     }
@@ -138,6 +147,39 @@ struct OnboardingView: View {
                     }
                 }
             }
+        case 5:
+            VStack(spacing: 10) {
+                ForEach(naturalVoices.filter { featured.contains($0.id) }) { v in
+                    selectable(selected: narrator.voiceId == v.id, action: {
+                        narrator.voiceId = v.id
+                        narrator.useNatural = true
+                        narrator.preview(v)
+                    }) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(v.name).font(.body.weight(.semibold)).foregroundStyle(palette.ink)
+                                Text(v.blurb).font(.caption).foregroundStyle(palette.muted)
+                            }
+                            Spacer()
+                            Image(systemName: narrator.previewing == v.id ? "speaker.wave.3.fill" : "speaker.wave.2.fill")
+                                .foregroundStyle(palette.accent)
+                                .symbolEffect(.variableColor.iterative, isActive: narrator.previewing == v.id)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+                Toggle(isOn: $downloadVoices) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Get the voices ready now").font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                        Text("\(Narrator.downloadSizeText.prefix(1).uppercased() + Narrator.downloadSizeText.dropFirst()), best on Wi-Fi. Until then the phone\u{2019}s voice reads.")
+                            .font(.caption).foregroundStyle(palette.muted)
+                    }
+                }
+                .tint(palette.accent)
+                .padding(.top, 6)
+                Text("Five more voices, and reading speed, are in More \u{203A} Reading voice.")
+                    .font(.caption).foregroundStyle(palette.muted).frame(maxWidth: .infinity, alignment: .leading)
+            }
         default:
             Picker("Reminder time", selection: $reminderHour) {
                 ForEach(5...22, id: \.self) { h in
@@ -189,12 +231,32 @@ struct OnboardingView: View {
         case 3:
             if hasCleanDate { await patch(["clean_date": .string(Dates.localDateString(cleanDate)), "show_clean_date_card": .bool(true)]) }
         case 4: theme.choose(look)
+        case 5:
+            narrator.stopPreview()
+            if downloadVoices { narrator.download() }
+            UserDefaults.standard.set(true, forKey: "uncovery_listen_intro_seen")
         default:
             await patch(["reminder_hour": .integer(reminderHour), "timezone": .string(TimeZone.current.identifier)])
             await finish()
             return
         }
         advance()
+    }
+
+    private static func onCellular() async -> Bool {
+        await withCheckedContinuation { cont in
+            let monitor = NWPathMonitor()
+            let queue = DispatchQueue(label: "onboarding.path")
+            nonisolated(unsafe) var done = false
+            monitor.pathUpdateHandler = { path in
+                // Runs on `queue` only, so the flag needs no lock; it keeps a second update from resuming twice.
+                guard !done else { return }
+                done = true
+                monitor.cancel()
+                cont.resume(returning: path.isExpensive)
+            }
+            monitor.start(queue: queue)
+        }
     }
 
     private func finish() async {

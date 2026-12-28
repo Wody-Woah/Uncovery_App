@@ -238,29 +238,29 @@ struct SupportView: View {
     }
 }
 
-/// 4 in, 2 hold, 6 out, for one minute, with a haptic at each change.
+/// Extended-exhale breathing: 4 in, 2 hold, 6 out, for one minute, with a haptic at each change.
+/// The circle's size is computed from the clock every frame, so breathing in and out both animate smoothly.
 struct BreathingView: View {
     let onBack: () -> Void
     @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
-    @State private var finished = false
 
     var body: some View {
-        TimelineView(.periodic(from: start, by: 0.25)) { ctx in
+        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : nil)) { ctx in
             let elapsed = ctx.date.timeIntervalSince(start)
             let left = max(0, 60 - Int(elapsed))
-            let t = Int(elapsed) % 12
+            let t = elapsed.truncatingRemainder(dividingBy: 12)
             let phase = t < 4 ? 0 : t < 6 ? 1 : 2
-            VStack(spacing: 32) {
+            VStack(spacing: 28) {
                 ZStack {
                     Circle().fill(palette.accent.opacity(0.1)).frame(width: 256, height: 256)
                     Circle().fill(palette.navy).frame(width: 120, height: 120)
-                        .scaleEffect(left == 0 ? 1 : phase == 2 ? 1 : 1.9)
-                        .animation(.easeInOut(duration: phase == 0 ? 4 : phase == 1 ? 0.2 : 6), value: phase)
+                        .scaleEffect(left == 0 ? 1 : Self.scale(at: t))
                     Text(left == 0 ? "Done" : ["Breathe in", "Hold", "Let it out"][phase])
                         .font(.serif(20)).foregroundStyle(.white)
                 }
-                .sensoryFeedback(.impact(weight: .light), trigger: phase)
+                .sensoryFeedback(.impact(weight: .light), trigger: left == 0 ? -1 : phase)
                 .accessibilityElement(children: .combine)
                 VStack(spacing: 4) {
                     Text(left > 0 ? "\(left)" : "One minute").font(.serif(40)).monospacedDigit().foregroundStyle(palette.ink)
@@ -274,8 +274,30 @@ struct BreathingView: View {
                     }
                     .controlSize(.large)
                 }
+                why
             }
             .padding(20)
         }
+    }
+
+    private var why: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Why this helps").font(.footnote.weight(.semibold)).foregroundStyle(palette.ink)
+            Text("Breathing out longer than you breathe in tells your body it is safe. Your heart rate slows, your muscles loosen, and the rush of a craving or panic starts to settle. A minute is often enough to think clearly again.")
+                .font(.footnote).foregroundStyle(palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.card, in: .rect(cornerRadius: 16))
+    }
+
+    /// 1.0 at rest, 1.9 full. Eased in over 4 s, held 2 s, eased out over 6 s.
+    private static func scale(at t: Double) -> CGFloat {
+        func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
+        let full = 1.9
+        if t < 4 { return 1 + (full - 1) * ease(t / 4) }
+        if t < 6 { return full }
+        return full - (full - 1) * ease((t - 6) / 6)
     }
 }

@@ -6,6 +6,8 @@ struct ReaderRoute: Hashable {
     let day: Int
     /// Today's devotion: reading it counts toward the streak.
     let isToday: Bool
+    /// Start reading aloud on arrival (Today's Listen button).
+    var listen = false
 }
 
 struct MilestoneItem: Identifiable {
@@ -44,6 +46,8 @@ struct TodayView: View {
     @State private var showCheckIn = false
     @State private var checkedInToday = true
     @State private var milestone: CleanTime.Milestone?
+    /// One-time introduction to listening for people who onboarded before voices existed.
+    @AppStorage("uncovery_listen_intro_seen") private var listenIntroSeen = false
 
     private var et: (year: Int, month: Int, day: Int) { Dates.bookToday() }
     private var today: String { Dates.localDateString() }
@@ -65,7 +69,8 @@ struct TodayView: View {
                         } else {
                             emptyCard
                         }
-                        if isEvening && !checkedInToday { checkInCard }
+                        if !listenIntroSeen { listenIntroCard }
+                        if (isEvening && !checkedInToday) || Self.showcaseCheckIn { checkInCard }
                         tiles
                         supportStrip
                         groupRow
@@ -135,8 +140,9 @@ struct TodayView: View {
     }
 
     private func heroCard(_ d: DevotionPreview) -> some View {
-        NavigationLink(value: ReaderRoute(month: et.month, day: et.day, isToday: true)) {
-            VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            NavigationLink(value: ReaderRoute(month: et.month, day: et.day, isToday: true)) {
+                VStack(alignment: .leading, spacing: 0) {
                 Color.clear
                     .frame(height: 110)
                     .background {
@@ -163,7 +169,6 @@ struct TodayView: View {
                     }
                     .clipped()
 
-                VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(d.title)
                             .font(.serif(21))
@@ -173,8 +178,17 @@ struct TodayView: View {
                             .font(.footnote)
                             .foregroundStyle(.white.opacity(0.7))
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18).padding(.top, 18)
+                }
+            }
+            .buttonStyle(.plain)
+
+            // Reading or listening, side by side: listening counts the same toward the streak.
+            HStack(spacing: 10) {
+                NavigationLink(value: ReaderRoute(month: et.month, day: et.day, isToday: true)) {
                     HStack(spacing: 8) {
-                        Text("Read today\u{2019}s devotion")
+                        Text("Read")
                         Image(systemName: "arrow.right")
                     }
                     .font(.subheadline.weight(.semibold))
@@ -182,13 +196,57 @@ struct TodayView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background(.white, in: .rect(cornerRadius: 12))
                 }
-                .padding(18)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Read today\u{2019}s devotion")
+                NavigationLink(value: ReaderRoute(month: et.month, day: et.day, isToday: true, listen: true)) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "headphones")
+                        Text("Listen")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(.white.opacity(0.14), in: .rect(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.35)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Listen to today\u{2019}s devotion, read by \(Narrator.shared.speakingVoiceName)")
             }
-            .background(palette.navy)
-            .clipShape(.rect(cornerRadius: 20))
-            .shadow(color: .black.opacity(0.22), radius: 15, y: 10)
+            .padding(18)
         }
-        .buttonStyle(.plain)
+        .background(palette.navy)
+        .clipShape(.rect(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.22), radius: 15, y: 10)
+    }
+
+    private var listenIntroCard: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "headphones")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(palette.accent)
+                .frame(width: 36, height: 36)
+                .background(palette.accent.opacity(0.14), in: .rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Prefer to listen?").font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                Text("Every devotion can be read aloud to you in a natural voice. Pick the one that feels right.")
+                    .font(.caption).foregroundStyle(palette.muted)
+                NavigationLink {
+                    VoicePickerView().onAppear { listenIntroSeen = true }
+                } label: {
+                    Text("Choose a voice").font(.caption.weight(.semibold)).foregroundStyle(palette.link)
+                }
+                .padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+            Button { withAnimation { listenIntroSeen = true } } label: {
+                Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
+                    .frame(width: 32, height: 32)
+            }
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(14)
+        .cardSurface(radius: 16)
     }
 
     private func readCard(_ d: DevotionPreview) -> some View {
@@ -290,6 +348,25 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(16)
         .cardSurface()
+    }
+
+    /// Showcase recordings: show today as unread until it is read in this session, so the
+    /// recording shows the real morning card (display only; nothing is deleted).
+    static var showcaseHideRead: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-showUnread")
+        #else
+        false
+        #endif
+    }()
+
+    /// Showcase recordings: show the evening check-in card at any hour (debug builds only).
+    private static var showcaseCheckIn: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-showCheckIn")
+        #else
+        false
+        #endif
     }
 
     private var isEvening: Bool {
@@ -439,13 +516,14 @@ struct TodayView: View {
 
         devotion = await dev
         themeTitle = await theme?.theme_title
-        reads = (await readRows ?? []).map(\.read_on)
+        let allReads = (await readRows ?? []).map(\.read_on)
+        reads = Self.showcaseHideRead ? allReads.filter { $0 != today } : allReads
         loaded = true
 
         // Grace days: spend one on a missed yesterday, earn one every 7 reads.
         let uid = userId.uuidString.lowercased()
         if let before = session.profile {
-            let g = await Grace.apply(userId: uid, reads: reads, profile: before, today: today)
+            let g = await Grace.apply(userId: uid, reads: allReads, profile: before, today: today)
             if g.banked != (before.streakFreezes ?? 0) || g.spentOn != nil { await session.loadProfile() }
         }
 

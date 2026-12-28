@@ -285,40 +285,105 @@ struct PartnersView: View {
     }
 }
 
-/// More → Reading voice: pick from the voices on this phone, preview them, and learn how to add
-/// the free Premium ones (apps can't download voices themselves).
+/// More → Reading voice. Natural voices first (bundled previews, one shared download), speed,
+/// then the phone's own voices as a fallback.
 struct VoicePickerView: View {
     @Environment(\.palette) private var palette
-    @State private var selected = UserDefaults.standard.string(forKey: SpeechReader.voiceKey)
-    @State private var preview = SpeechReader()
-    private let voices = SpeechReader.voices()
+    @State private var narrator = Narrator.shared
+    @State private var systemSelected = UserDefaults.standard.string(forKey: SpeechReader.voiceKey)
+    @State private var systemPreview = SpeechReader()
+    @State private var showPhoneVoices = false
+    @State private var confirmRemove = false
+    private let systemVoices = SpeechReader.voices()
 
     var body: some View {
         List {
             Group {
-                if !voices.contains(where: { $0.quality != .default }) {
-                    Section {
-                        Label("Only basic voices are on this phone. A free Premium voice sounds far more natural.", systemImage: "waveform")
-                            .font(.subheadline).foregroundStyle(palette.ink)
-                    }
+                Section {
+                    Text("Every devotion can be read aloud. Pick the voice that feels right to you. Tap the play button to hear one.")
+                        .font(.subheadline).foregroundStyle(palette.ink)
                 }
                 Section {
-                    Button { choose(nil) } label: {
-                        row(title: "Best available", sub: voices.first.map { "Currently \($0.name) · \(SpeechReader.qualityLabel($0))" } ?? "", on: selected == nil)
-                    }
-                    ForEach(voices, id: \.identifier) { v in
-                        Button { choose(v.identifier) } label: {
-                            row(title: v.name, sub: "\(SpeechReader.qualityLabel(v)) · \(Locale.current.localizedString(forIdentifier: v.language) ?? v.language)",
-                                on: selected == v.identifier)
+                    ForEach(naturalVoices) { v in
+                        HStack(spacing: 12) {
+                            Button {
+                                if narrator.previewing == v.id { narrator.stopPreview() } else { narrator.preview(v) }
+                            } label: {
+                                Image(systemName: narrator.previewing == v.id ? "speaker.wave.3.fill" : "play.circle.fill")
+                                    .font(.title2).foregroundStyle(palette.accent)
+                                    .symbolEffect(.variableColor.iterative, isActive: narrator.previewing == v.id)
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .frame(width: 30)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(narrator.previewing == v.id ? "Stop \(v.name)" : "Hear \(v.name)")
+                            Button {
+                                narrator.voiceId = v.id
+                                narrator.useNatural = true
+                                narrator.preview(v)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(v.name).foregroundStyle(palette.ink)
+                                            if v.id == "af_heart" {
+                                                Text("Recommended").font(.caption2.weight(.semibold)).foregroundStyle(palette.accent)
+                                            }
+                                        }
+                                        Text(v.blurb).font(.caption).foregroundStyle(palette.muted)
+                                    }
+                                    Spacer()
+                                    if narrator.useNatural && narrator.voiceId == v.id {
+                                        Image(systemName: "checkmark").foregroundStyle(palette.accent)
+                                    }
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(narrator.useNatural && narrator.voiceId == v.id ? .isSelected : [])
                         }
                     }
+                } header: {
+                    Text("Natural voices")
                 } footer: {
-                    Text("Tap a voice to hear it.")
+                    Text(downloadFooter)
                 }
-                Section("Add a better voice") {
-                    Text("Open Settings › Accessibility › Read & Speak › Voices › English, pick a voice marked Premium or Enhanced (Ava, Zoe, Evan and Nathan are good), and download it. It shows up here right away.")
-                        .font(.footnote).foregroundStyle(palette.muted)
-                    Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                Section { downloadRow }
+                Section {
+                    Picker("Reading speed", selection: $narrator.speed) {
+                        Text("Slower").tag(0.85)
+                        Text("Normal").tag(1.0)
+                        Text("Faster").tag(1.15)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Speed")
+                }
+                Section {
+                    DisclosureGroup("Phone voices", isExpanded: $showPhoneVoices) {
+                        ForEach(systemVoices, id: \.identifier) { v in
+                            Button {
+                                systemSelected = v.identifier
+                                UserDefaults.standard.set(v.identifier, forKey: SpeechReader.voiceKey)
+                                narrator.useNatural = false
+                                systemPreview.speak(["Wait for the Lord; be strong and take heart."], voice: v)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(v.name).foregroundStyle(palette.ink)
+                                        Text(SpeechReader.qualityLabel(v)).font(.caption).foregroundStyle(palette.muted)
+                                    }
+                                    Spacer()
+                                    if !narrator.useNatural && systemSelected == v.identifier {
+                                        Image(systemName: "checkmark").foregroundStyle(palette.accent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .tint(palette.ink)
+                } footer: {
+                    Text("Built into iPhone. No download, but they sound more robotic.")
                 }
             }
             .listRowBackground(palette.card)
@@ -327,24 +392,47 @@ struct VoicePickerView: View {
         .background(palette.ground)
         .navigationTitle("Reading voice")
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear { preview.stop() }
-    }
-
-    private func row(title: String, sub: String, on: Bool) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).foregroundStyle(palette.ink)
-                if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(palette.muted) }
-            }
-            Spacer()
-            if on { Image(systemName: "checkmark").foregroundStyle(palette.accent) }
+        .onDisappear { narrator.stopPreview(); systemPreview.stop() }
+        .confirmationDialog("Remove the natural voices?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove download", role: .destructive) { narrator.removeDownload() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Frees \(Narrator.downloadSizeText). Listen uses the phone voice until you download them again.")
         }
     }
 
-    private func choose(_ id: String?) {
-        selected = id
-        UserDefaults.standard.set(id, forKey: SpeechReader.voiceKey)
-        let v = id.flatMap(AVSpeechSynthesisVoice.init(identifier:)) ?? voices.first
-        preview.speak(["Wait for the Lord; be strong and take heart."], voice: v)
+    private var downloadFooter: String {
+        switch narrator.modelState {
+        case .ready: "All natural voices are on this phone and work offline."
+        case .failed: "The phone voice reads in the meantime. Natural voices need a recent iPhone; they can\u{2019}t run in the Xcode simulator."
+        default: "The natural voices share one download (\(Narrator.downloadSizeText)). Until it finishes, the phone voice reads."
+        }
+    }
+
+    @ViewBuilder
+    private var downloadRow: some View {
+        switch narrator.modelState {
+        case .absent:
+            Button { narrator.download() } label: {
+                Label("Download natural voices · \(Narrator.downloadSizeText)", systemImage: "arrow.down.circle")
+            }
+        case .downloading(let f):
+            HStack(spacing: 12) {
+                ProgressView(value: f).tint(palette.accent)
+                Text("\(Int(f * 100))%").font(.caption.monospacedDigit()).foregroundStyle(palette.muted)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Downloading natural voices, \(Int(f * 100)) percent")
+        case .ready:
+            HStack {
+                Label("Downloaded", systemImage: "checkmark.circle.fill").foregroundStyle(palette.ink)
+                Spacer()
+                Button("Remove", role: .destructive) { confirmRemove = true }
+            }
+        case .failed:
+            Button { narrator.download() } label: {
+                Label("Natural voices couldn\u{2019}t start on this device. Try again", systemImage: "arrow.clockwise")
+            }
+        }
     }
 }

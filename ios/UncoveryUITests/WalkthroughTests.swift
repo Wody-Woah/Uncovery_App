@@ -117,8 +117,12 @@ final class WalkthroughTests: XCTestCase {
         sleep(2)
         snap("03-support")
         tap("Breathe for 60 seconds")
+        sleep(2)
+        snap("03-support-breathe-in")
         sleep(3)
-        snap("03-support-breathe")
+        snap("03-support-breathe-hold")
+        sleep(4)
+        snap("03-support-breathe-out")
         tap("Back")
         tap("Tell my accountability partners")
         sleep(2)
@@ -151,6 +155,13 @@ final class WalkthroughTests: XCTestCase {
         for _ in 0..<12 { app.swipeUp(velocity: .fast) }
         sleep(2)
         snap("04-reader-end")
+        // First finished reading offers the daily reminder once.
+        let ask = app.alerts["Want a daily reminder?"]
+        if ask.waitForExistence(timeout: 4) {
+            snap("04-reminder-offer")
+            ask.buttons["Not now"].tap()
+            sleep(1)
+        }
         if tap("Reflect on today", timeout: 5) {
             sleep(3)
             snap("04-reflect")
@@ -359,5 +370,159 @@ final class WalkthroughTests: XCTestCase {
         tab("Today")
         for i in 0..<3 { snap("11-today-\(i)"); sleep(2) }
         if tap("Keep going", timeout: 3) { sleep(2); snap("11-after") }
+    }
+
+    /// Admin, browsing only: nothing here saves (Cody's real account, live data).
+    func test12_AdminBrowse() {
+        launch(["-skipOnboarding", "-startTab", "more"])
+        snap("12-more")
+        guard tap("Admin", timeout: 6) else { return }
+        sleep(2)
+        snap("12-admin")
+        tap("Devotions"); sleep(3); snap("12-devotions")
+        app.swipeUp(); snap("12-devotions-scrolled")
+        app.cells.element(boundBy: 3).tap(); sleep(3); snap("12-devotion-edit")
+        app.swipeUp(); snap("12-devotion-edit-2")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        tap("Author updates"); sleep(3); snap("12-updates")
+        if app.cells.count > 0 { app.cells.firstMatch.tap(); sleep(2); snap("12-update-edit"); app.navigationBars.buttons.firstMatch.tap(); sleep(1) }
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        tap("Reports"); sleep(3); snap("12-reports")
+        tap("Resolved"); sleep(3); snap("12-reports-resolved")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        tap("Users"); sleep(4); snap("12-users")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        tap("Analytics"); sleep(4); snap("12-analytics")
+        app.swipeUp(); snap("12-analytics-2")
+    }
+
+    /// Joins Claude Test Group as the admin and moderates the test account's messages there.
+    func test13_Moderation() {
+        launch(["-skipOnboarding", "-startTab", "groups"])
+        if !el("Claude Test Group").waitForExistence(timeout: 5) {
+            if !button("Join with a code").exists { tap("New group or join with code"); sleep(1) }
+            tap("Join with a code"); sleep(2)
+            type(into: app.textFields.firstMatch, "NZZZKV")
+            snap("13-join")
+            button("Join").tap(); sleep(4)
+        }
+        snap("13-groups")
+        if app.navigationBars.buttons["Members"].waitForExistence(timeout: 3) == false {
+            app.staticTexts["Claude Test Group"].firstMatch.tap(); sleep(4)
+        }
+        snap("13-chat")
+        // Delete someone else's message as a moderator.
+        let target = app.staticTexts.matching(NSPredicate(format: "label == %@", "Hello from the walkthrough (edited)")).firstMatch
+        let fallback = app.staticTexts.matching(NSPredicate(format: "label == %@", "Hello from the walkthrough")).firstMatch
+        let msg = target.exists ? target : fallback
+        if msg.waitForExistence(timeout: 4) {
+            msg.press(forDuration: 1.2); sleep(1)
+            snap("13-menu-other")
+            if tap("Delete message", timeout: 3) {
+                sleep(1); snap("13-delete-confirm")
+                app.buttons.matching(NSPredicate(format: "label == %@", "Delete")).firstMatch.tap()
+                sleep(3); snap("13-after-delete")
+            }
+        } else { print("MISSING other message") }
+        // Report a message, then handle it from Admin → Reports.
+        let reply = app.staticTexts.matching(NSPredicate(format: "label == %@", "Replying to myself")).firstMatch
+        if reply.waitForExistence(timeout: 4) {
+            reply.press(forDuration: 1.2); sleep(1)
+            tap("Report message"); sleep(2)
+            tap("Spam"); snap("13-report")
+            button("Submit").tap(); sleep(3); snap("13-reported")
+            tap("Done")
+        } else { print("MISSING reply message") }
+        // Members: the moderator menu.
+        app.navigationBars.buttons["Members"].firstMatch.tap(); sleep(3)
+        snap("13-members")
+        let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Options for")).firstMatch
+        if options.waitForExistence(timeout: 3) { options.tap(); sleep(1); snap("13-member-menu"); app.tap() }
+    }
+
+    /// Bans the reported test account from Admin → Reports, checks it took, then unbans.
+    func test14_ReportBanUnban() {
+        launch(["-skipOnboarding", "-startTab", "more"])
+        tap("Admin"); sleep(2)
+        tap("Reports"); sleep(3)
+        snap("14-reports")
+        let ban = app.buttons.matching(NSPredicate(format: "label == %@", "Ban")).firstMatch
+        guard ban.waitForExistence(timeout: 4) else { print("MISSING Ban"); return }
+        ban.tap(); sleep(1); snap("14-ban-confirm")
+        tap("Ban and remove their messages"); sleep(4)
+        tap("Resolved"); sleep(3); snap("14-resolved-banned")
+        tab("Groups"); el("Claude Test Group").tap(); sleep(4); snap("14-chat-after-ban")
+        app.navigationBars.buttons["Members"].firstMatch.tap(); sleep(3); snap("14-members-after-ban")
+        tab("More")
+        if !app.navigationBars["Reports"].exists { tap("Admin"); sleep(2); tap("Reports"); sleep(3); tap("Resolved"); sleep(3) }
+        if tap("Unban", timeout: 4) { sleep(3); snap("14-unbanned") }
+    }
+
+    /// Lifts the test account's ban in Claude Test Group from Admin → Reports → Resolved.
+    func test15_Unban() {
+        launch(["-skipOnboarding", "-startTab", "more"])
+        tap("Admin"); sleep(2)
+        tap("Reports"); sleep(3)
+        tap("Resolved"); sleep(3)
+        snap("15-before")
+        if tap("Unban", timeout: 5) { sleep(3) } else { print("MISSING Unban") }
+        snap("15-after")
+    }
+
+    /// Listening: Today's card, Listen (phone voice while Kokoro downloads), the voice screen,
+    /// then Listen again with Heart once the download is done.
+    /// Phase 4 screens: Listen on Today, voices, the daily reminder, and the tip jar.
+    func test17_NewFeatures() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        launch()
+        snap("17-today")
+        tab("More")
+        snap("17-more")
+        tap("Reading voice")
+        sleep(2)
+        snap("17-voices")
+        if tap("Hear Heart", timeout: 3) { sleep(4) }
+        snap("17-voices-preview")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        let toggle = app.switches["Daily reading reminder"].firstMatch
+        if toggle.waitForExistence(timeout: 4) {
+            if (toggle.value as? String) != "1" { toggle.switches.firstMatch.tap() }
+            let allow = springboard.buttons["Allow"]
+            if allow.waitForExistence(timeout: 5) { snap("17-reminder-permission"); allow.tap() }
+            sleep(2)
+            snap("17-reminder-on")
+        }
+        app.swipeUp()
+        tap("Support the developer")
+        sleep(4)
+        snap("17-tipjar")
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    func test16_Listen() {
+        launch()
+        snap("16-today")
+        let listen = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Listen to today")).firstMatch
+        guard listen.waitForExistence(timeout: 6) else { print("MISSING listen"); return }
+        listen.tap(); sleep(4)
+        snap("16-reader-listening-phone")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        tab("More")
+        tap("Reading voice"); sleep(2)
+        snap("16-voices")
+        let done = app.staticTexts["Downloaded"]
+        var waited = 0
+        while !done.exists && waited < 1500 && !el("Try again").exists { sleep(10); waited += 10 }
+        print("DOWNLOAD waited \(waited)s, done=\(done.exists)")
+        snap("16-voices-after")
+        app.swipeUp(); snap("16-voices-bottom")
+        app.terminate()
+        launch()
+        listen.tap(); sleep(15)
+        snap("16-reader-listening-heart")
+        sleep(10)
+        snap("16-reader-listening-heart-2")
     }
 }

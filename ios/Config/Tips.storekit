@@ -1,0 +1,36 @@
+{
+  "identifier" : "4F1C2A7E",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "6740000001",
+      "localizations" : [ { "description" : "A small thank-you to the developer.", "displayName" : "Small tip", "locale" : "en_US" } ],
+      "productID" : "com.uncoverydevotional.app.tip.small",
+      "referenceName" : "Small tip",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "6740000002",
+      "localizations" : [ { "description" : "A kind thank-you to the developer.", "displayName" : "Kind tip", "locale" : "en_US" } ],
+      "productID" : "com.uncoverydevotional.app.tip.medium",
+      "referenceName" : "Kind tip",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "6740000003",
+      "localizations" : [ { "description" : "A generous thank-you to the developer.", "displayName" : "Generous tip", "locale" : "en_US" } ],
+      "productID" : "com.uncoverydevotional.app.tip.large",
+      "referenceName" : "Generous tip",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : { "_failTransactionsEnabled" : false, "_locale" : "en_US", "_storefront" : "USA", "_storeKitErrors" : [ ] },
+  "subscriptionGroups" : [ ],
+  "version" : { "major" : 4, "minor" : 0 }
+}

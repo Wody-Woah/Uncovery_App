@@ -376,6 +376,7 @@ struct CommunityRulesSheet: View {
 struct CreateGroupView: View {
     let onCreated: (String) -> Void
     @Environment(AppSession.self) private var session
+    @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var about = ""
@@ -385,6 +386,7 @@ struct CreateGroupView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section {
                     TextField("Group name", text: $name)
                     TextField("What is this group for? (optional)", text: $about, axis: .vertical).lineLimit(2...4)
@@ -392,7 +394,11 @@ struct CreateGroupView: View {
                     Text("You\u{2019}ll get an invite code to share after creating. Only people with the code can join.")
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
+                            }
+                .listRowBackground(palette.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.ground)
             .navigationTitle("New group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -432,6 +438,7 @@ struct CreateGroupView: View {
 struct JoinGroupView: View {
     let onJoined: (String) -> Void
     @Environment(AppSession.self) private var session
+    @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var code = ""
     @State private var busy = false
@@ -440,6 +447,7 @@ struct JoinGroupView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section {
                     TextField("Invite code", text: $code)
                         .textInputAutocapitalization(.characters)
@@ -449,7 +457,11 @@ struct JoinGroupView: View {
                     Text("Ask someone in the group for its 6-character code.")
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
+                            }
+                .listRowBackground(palette.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.ground)
             .navigationTitle("Join a group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

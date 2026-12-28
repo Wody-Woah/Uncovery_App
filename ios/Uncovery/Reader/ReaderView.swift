@@ -20,7 +20,10 @@ struct ReaderView: View {
     @State private var marking = false
     @State private var loading = true
     @State private var progress: Double = 0
-    @State private var speech = SpeechReader()
+    @State private var narrator = Narrator.shared
+    @State private var autoListened = false
+    @State private var askReminder = false
+    @State private var reminders = Reminders.shared
 
     var body: some View {
         Group {
@@ -59,8 +62,24 @@ struct ReaderView: View {
                 .accessibilityLabel(bookmarked ? "Remove bookmark" : "Save")
             }
         }
-        .task { await load() }
-        .onDisappear { speech.stop() }
+        .task {
+            await load()
+            // From Today's "Listen" button: start reading aloud as soon as the text is here.
+            if route.listen, !autoListened, let d = devotion {
+                autoListened = true
+                narrator.start(title: d.title, sections: listenSections(d))
+            }
+        }
+        .onDisappear { narrator.stop() }
+        .alert("Want a daily reminder?", isPresented: $askReminder) {
+            Button("Yes, at \(Reminders.label(reminderHour))") { Task { await reminders.turnOn(hour: reminderHour) } }
+            Button("Not now", role: .cancel) { reminders.asked = true }
+        } message: {
+            Text("One gentle notification a day at \(Reminders.label(reminderHour)). Days you\u{2019}ve already read are skipped. You can change this in More.")
+        }
+        .onChange(of: narrator.finishedTitle) { _, title in
+            if let d = devotion, title == d.title, !marked { Task { await markRead() } }
+        }
     }
 
     private func content(_ d: Devotion) -> some View {
@@ -136,7 +155,11 @@ struct ReaderView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .onScrollVisibilityChange(threshold: 0.5) { visible in
-                    if visible { Task { await markRead() } }
+                    if visible {
+                        // Showcase recordings: today was hidden as unread; reaching the end reveals it.
+                        if route.isToday && TodayView.showcaseHideRead { TodayView.showcaseHideRead = false; onRead() }
+                        Task { await markRead() }
+                    }
                 }
             }
             .padding(.horizontal, 24)
@@ -170,14 +193,36 @@ struct ReaderView: View {
     private func bottomBar(_ d: Devotion) -> some View {
         let minutesLeft = max(0, Int((Double(Reading.minutes(d.body)) * (1 - progress)).rounded(.up)))
         return GlassEffectContainer(spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+            if let note = narrator.fallbackNote {
+                // Says plainly when the chosen natural voice isn't the one reading, and why.
+                HStack(spacing: 8) {
+                    if case .downloading(let f) = narrator.modelState {
+                        ProgressView(value: f).frame(width: 60).tint(palette.accent)
+                    } else {
+                        Image(systemName: "info.circle").foregroundStyle(palette.muted)
+                    }
+                    Text(note).font(.caption2).foregroundStyle(palette.muted)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(palette.card, in: .rect(cornerRadius: 12))
+            }
             HStack(spacing: 10) {
                 Button {
-                    speech.toggle(sections: listenSections(d))
+                    narrator.toggle(title: d.title, sections: listenSections(d))
                 } label: {
-                    Label(speech.speaking ? "Stop" : "Listen", systemImage: speech.speaking ? "stop.fill" : "play.fill")
+                    Label(listenLabel, systemImage: !narrator.speaking || narrator.paused ? "play.fill" : "pause.fill")
                         .font(.subheadline.weight(.semibold))
+                        .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(.glass)
+                .accessibilityHint("Reads the devotion aloud with \(narrator.speakingVoiceName)")
+                if narrator.speaking {
+                    Button { narrator.stop() } label: { Image(systemName: "stop.fill") }
+                        .buttonStyle(.glass)
+                        .accessibilityLabel("Stop reading")
+                }
 
                 ShareLink(item: shareText(d)) {
                     Image(systemName: "square.and.arrow.up")
@@ -191,6 +236,7 @@ struct ReaderView: View {
                     .font(.caption)
                     .foregroundStyle(palette.muted)
                     .multilineTextAlignment(.trailing)
+            }
             }
             .padding(.horizontal, 20)
             .padding(.top, 30)
@@ -219,10 +265,17 @@ struct ReaderView: View {
         return s
     }
 
+    private var listenLabel: String {
+        if narrator.preparing { return "Starting…" }
+        if narrator.speaking { return narrator.paused ? "Resume" : "Pause" }
+        // The voice name only when it's the one reading; otherwise the note above explains.
+        return narrator.naturalReady || !narrator.useNatural ? "Listen · \(narrator.speakingVoiceName)" : "Listen"
+    }
+
     /// Title, verse, each paragraph, then the prayer, each spoken with a short pause after it.
     private func listenSections(_ d: Devotion) -> [String] {
         var parts = [d.title]
-        if let v = d.verseText, !v.isEmpty { parts.append("\(v) \(d.verseReference.replacingOccurrences(of: ":", with: ", verse "))") }
+        if let v = d.verseText, !v.isEmpty { parts.append("\(v) \(d.verseReference)") }
         parts += Reading.paragraphs(d.body)
         if let p = d.prayer, !p.isEmpty { parts.append("Let\u{2019}s pray. \(p)") }
         return parts
@@ -264,6 +317,9 @@ struct ReaderView: View {
         loading = false
     }
 
+    /// The time picked during onboarding, if any.
+    private var reminderHour: Int { reminders.enabled ? reminders.hour : session.profile?.reminderHour ?? 7 }
+
     private func markRead() async {
         guard let userId = session.user?.id, !marked, !marking else { return }
         marking = true
@@ -282,6 +338,11 @@ struct ReaderView: View {
             marked = true
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             onRead()
+            if route.isToday { await reminders.readToday() }
+            if !reminders.asked && !reminders.enabled {
+                try? await Task.sleep(for: .seconds(1.2))
+                askReminder = true
+            }
         } catch {
             // Already read this day (unique violation) still counts as marked.
             if "\(error)".contains("23505") { marked = true }
@@ -317,6 +378,8 @@ final class SpeechReader: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var speaking = false
     @ObservationIgnored private let synth = AVSpeechSynthesizer()
     @ObservationIgnored private var pending = 0
+    /// Sections not yet finished, counting the one being read.
+    var remaining: Int { pending }
 
     override init() {
         super.init()
@@ -381,6 +444,9 @@ final class SpeechReader: NSObject, AVSpeechSynthesizerDelegate {
         pending = 0
         speaking = false
     }
+
+    func pause() { synth.pauseSpeaking(at: .word) }
+    func resume() { synth.continueSpeaking() }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
         Task { @MainActor in

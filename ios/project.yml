@@ -8,6 +8,9 @@ packages:
   Supabase:
     url: https://github.com/supabase/supabase-swift
     from: 2.56.0
+  SpeechSwift:
+    url: https://github.com/soniqo/speech-swift
+    exactVersion: 0.0.30
 configFiles:
   Debug: Config/Secrets.xcconfig
   Release: Config/Secrets.xcconfig
@@ -19,6 +22,8 @@ targets:
       - Uncovery
     dependencies:
       - package: Supabase
+      - package: SpeechSwift
+        product: KokoroTTS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.uncoverydevotional.app
@@ -42,6 +47,7 @@ targets:
         SUPABASE_URL: $(SUPABASE_URL)
         SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
         UILaunchScreen: {}
+        UIBackgroundModes: [audio]
         CFBundleURLTypes:
           - CFBundleURLName: com.uncoverydevotional.app
             CFBundleURLSchemes: [uncovery]
@@ -50,6 +56,8 @@ targets:
     platform: iOS
     sources:
       - UncoveryUITests
+      - path: Config/Tips.storekit
+        buildPhase: resources
     dependencies:
       - target: Uncovery
     settings:
@@ -65,6 +73,7 @@ schemes:
         Uncovery: all
     run:
       config: Debug
+      storeKitConfiguration: Config/Tips.storekit
     test:
       config: Debug
       targets:

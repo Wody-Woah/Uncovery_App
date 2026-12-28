@@ -40,6 +40,8 @@ struct SignedInView: View {
             #if DEBUG
             // Screenshots from the command line without finishing onboarding: -skipOnboarding.
             if ProcessInfo.processInfo.arguments.contains("-skipOnboarding") { needsOnboarding = false; return }
+            // Showcase recordings: walk through onboarding again on an account that has seen it.
+            if ProcessInfo.processInfo.arguments.contains("-showOnboarding") { needsOnboarding = true; return }
             #endif
             let flags = await UserFlags.get(uid)
             needsOnboarding = !(flags?.has_seen_onboarding ?? false)

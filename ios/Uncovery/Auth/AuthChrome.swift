@@ -12,16 +12,38 @@ struct AuthScaffold<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
+                // The app's name and mark, so every auth screen says what this is.
+                VStack(spacing: 10) {
+                    Image("BrandMark")
+                        .resizable()
+                        .frame(width: 72, height: 72)
+                        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+                        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                        .accessibilityHidden(true)
+                    VStack(spacing: 2) {
+                        Text("The Uncovery")
+                            .font(.serif(34))
+                            .foregroundStyle(.white)
+                        Text("DEVOTIONAL")
+                            .font(.system(size: 12, weight: .semibold))
+                            .tracking(3)
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
+                .padding(.top, 36)
+
                 VStack(spacing: 6) {
                     Text(title)
-                        .font(.serif(30))
+                        .font(.serif(24))
                         .foregroundStyle(.white)
                     Text(subtitle)
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.8))
                 }
                 .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
-                .padding(.top, 48)
 
                 VStack(spacing: 14) { content }
                     .padding(22)
@@ -129,18 +151,26 @@ struct SocialSignIn: View {
             .frame(height: 48)
             .clipShape(.rect(cornerRadius: 12))
 
+            // Google's light-theme button: white, a 1 pt #747775 outline, the official G, #1F1F1F text.
             Button {
                 Task { await google() }
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "g.circle.fill").font(.title3)
-                    Text(googleBusy ? "Opening Google…" : "Continue with Google").fontWeight(.medium)
+                    if googleBusy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image("GoogleG").resizable().frame(width: 20, height: 20)
+                    }
+                    Text(googleBusy ? "Opening Google\u{2026}" : "Continue with Google")
+                        .font(.system(size: 17, weight: .medium))
                 }
-                .frame(maxWidth: .infinity, minHeight: 34)
+                .foregroundStyle(Color(hex: 0x1F1F1F))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(.white, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0x747775), lineWidth: 1))
+                .contentShape(.rect(cornerRadius: 12))
             }
-            .buttonStyle(.glass)
-            .controlSize(.large)
-            .foregroundStyle(Palette.light.ink)
+            .buttonStyle(.plain)
             .disabled(googleBusy)
         }
     }

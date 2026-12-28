@@ -8,6 +8,9 @@ struct MembersView: View {
     var onLeave: () -> Void = {}
 
     @Environment(\.palette) private var palette
+    @Environment(AppSession.self) private var session
+    @State private var removeTarget: (id: String, ban: Bool)?
+    @State private var notice: String?
     @State private var roles: [String: String] = [:]
     @State private var blocked: Set<String> = []
     @State private var confirmLeave = false
@@ -51,6 +54,11 @@ struct MembersView: View {
                                 } else {
                                     Button("Block", systemImage: "hand.raised", role: .destructive) { blockTarget = id }
                                 }
+                                if canModerate {
+                                    Divider()
+                                    Button("Remove from group", systemImage: "person.badge.minus") { removeTarget = (id, false) }
+                                    Button("Ban from group", systemImage: "nosign", role: .destructive) { removeTarget = (id, true) }
+                                }
                             } label: {
                                 Image(systemName: "ellipsis").frame(width: 32, height: 32)
                             }
@@ -60,6 +68,9 @@ struct MembersView: View {
                 }
             }
 
+            if let notice {
+                Section { Text(notice).font(.footnote).foregroundStyle(palette.sunrise) }
+            }
             Section {
                 Button("Leave group", role: .destructive) { confirmLeave = true }
             }
@@ -76,6 +87,22 @@ struct MembersView: View {
         } message: {
             Text("You can rejoin later with the invite code.")
         }
+        .confirmationDialog(removeTarget.map { "\($0.ban ? "Ban" : "Remove") \(model.name($0.id))?" } ?? "",
+                            isPresented: Binding(get: { removeTarget != nil }, set: { if !$0 { removeTarget = nil } }), titleVisibility: .visible) {
+            Button(removeTarget?.ban == true ? "Ban and delete their messages" : "Remove from group", role: .destructive) {
+                if let t = removeTarget {
+                    Task {
+                        let ok = await model.removeMember(t.id, ban: t.ban)
+                        notice = ok ? nil : "That didn\u{2019}t go through. You may not have permission in this group."
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(removeTarget?.ban == true
+                 ? "They\u{2019}re removed, can\u{2019}t rejoin, and their messages here are deleted. Unban from Admin → Reports or the web."
+                 : "They can rejoin with the invite code, or anytime if the group is open.")
+        }
         .alert("Block \(model.name(blockTarget))?", isPresented: Binding(get: { blockTarget != nil }, set: { if !$0 { blockTarget = nil } })) {
             Button("Block", role: .destructive) {
                 if let id = blockTarget { Task { await model.block(id); blocked.insert(id) } }
@@ -85,6 +112,8 @@ struct MembersView: View {
             Text("You won\u{2019}t see their messages anywhere in the app. They are not told.")
         }
     }
+
+    private var canModerate: Bool { session.isAdmin || (model.group?.createdBy != nil && model.group?.createdBy == model.uid) }
 
     private func load() async {
         let rows: [MemberRow] = (try? await supabase.from("group_members").select("user_id, role")
