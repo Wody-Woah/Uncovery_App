@@ -420,7 +420,7 @@ struct TodayView: View {
                 HStack(spacing: 10) {
                     Button {
                         dismissAlert(a)
-                        if let u = URL(string: "tel:\(phone)") { openURL(u) }
+                        if let u = Partners.callURL(phone) { openURL(u) }
                     } label: {
                         Label("Call \(a.from.firstName)", systemImage: "phone.fill")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
@@ -429,8 +429,7 @@ struct TodayView: View {
                     .tint(palette.sunrise)
                     Button {
                         dismissAlert(a)
-                        let body = "Hey \(a.from.firstName), I got your message. I\u{2019}m here.".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-                        if let u = URL(string: "sms:\(phone)&body=\(body)") { openURL(u) }
+                        if let u = Partners.textURL(phone, body: "Hey \(a.from.firstName), I got your message. I\u{2019}m here.") { openURL(u) }
                     } label: {
                         Label("Text \(a.from.firstName)", systemImage: "message.fill")
                             .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
@@ -688,7 +687,7 @@ struct TodayView: View {
         let readIds = (await rd ?? []).map(\.user_id)
         let nameIds = Array(Set(readIds + [last?.userId].compactMap { $0 }))
         let profiles: [MiniProfile] = nameIds.isEmpty ? [] :
-            ((try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: nameIds).execute().value) ?? [])
+            ((try? await supabase.from("public_profiles").select("id, display_name, avatar_url").in("id", values: nameIds).execute().value) ?? [])
         let pmap = Dictionary(profiles.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var lastLine: String?
         if let m = last, m.groupId == gid {

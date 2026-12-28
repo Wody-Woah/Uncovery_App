@@ -259,7 +259,7 @@ struct GroupsView: View {
         }
         let senderIds = Array(Set(latest.compactMap(\.userId)))
         let profiles: [MiniProfile] = senderIds.isEmpty ? [] :
-            ((try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: senderIds).execute().value) ?? [])
+            ((try? await supabase.from("public_profiles").select("id, display_name, avatar_url").in("id", values: senderIds).execute().value) ?? [])
         let names = Dictionary(profiles.map { ($0.id, $0.firstName) }, uniquingKeysWith: { a, _ in a })
         var next: [String: (String, String, String)] = [:]
         for m in latest {
@@ -276,7 +276,7 @@ struct GroupsView: View {
         let rows: [GroupMemberPair] = (try? await supabase.rpc("get_groups_read_today", params: ["group_ids": ids]).execute().value) ?? []
         let uids = Array(Set(rows.map(\.user_id)))
         let profiles: [MiniProfile] = uids.isEmpty ? [] :
-            ((try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: uids).execute().value) ?? [])
+            ((try? await supabase.from("public_profiles").select("id, display_name, avatar_url").in("id", values: uids).execute().value) ?? [])
         let pmap = Dictionary(profiles.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var byGroup: [String: [MiniProfile]] = [:]
         for r in rows { if let p = pmap[r.user_id] { byGroup[r.group_id, default: []].append(p) } }

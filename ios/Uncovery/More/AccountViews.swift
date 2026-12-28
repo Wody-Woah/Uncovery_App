@@ -36,7 +36,7 @@ struct BlockedPeopleView: View {
         let rows: [BlockedRow] = (try? await supabase.from("blocked_users").select("blocked_id").eq("user_id", value: uid).execute().value) ?? []
         let ids = rows.map(\.blocked_id)
         people = ids.isEmpty ? [] :
-            ((try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: ids).execute().value) ?? [])
+            ((try? await supabase.from("public_profiles").select("id, display_name, avatar_url").in("id", values: ids).execute().value) ?? [])
         loaded = true
     }
 

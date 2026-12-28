@@ -31,9 +31,15 @@ private struct MoreAccountSection: View {
             HStack(spacing: 14) {
                 Avatar(url: session.profile?.avatarUrl, name: (session.profile?.displayName ?? "").isEmpty ? session.user?.email : session.profile?.displayName, size: 52)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text((session.profile?.displayName ?? "").isEmpty ? "Add your name" : session.profile!.displayName!)
-                        .font(.serif(19))
-                        .foregroundStyle(palette.ink)
+                    HStack(spacing: 6) {
+                        Text((session.profile?.displayName ?? "").isEmpty ? "Add your name" : session.profile!.displayName!)
+                            .font(.serif(19))
+                            .foregroundStyle(palette.ink)
+                        if SupporterStatus.shared.isSupporter {
+                            Image(systemName: "heart.circle.fill").foregroundStyle(palette.sunrise)
+                                .accessibilityLabel("Monthly supporter")
+                        }
+                    }
                     Text(session.user?.email ?? "")
                         .font(.footnote)
                         .foregroundStyle(palette.muted)
@@ -143,16 +149,26 @@ private struct MoreReminderSection: View {
 private struct MoreLockSection: View {
     @Environment(AppLock.self) private var lock
     @Environment(\.palette) private var palette
+    @State private var needsPasscode = false
     var body: some View {
         Section {
             Toggle(isOn: Binding(get: { lock.enabled }, set: { on in
-                if on { Task { if await lock.authenticate(reason: "Turn on the lock for your journal and check-ins") { lock.enabled = true } } }
+                if on {
+                    // Without a passcode the lock would open for anyone: ask for one instead.
+                    guard AppLock.deviceCanLock else { needsPasscode = true; return }
+                    Task { if await lock.authenticate(reason: "Turn on the lock for your journal and check-ins") { lock.enabled = true } }
+                }
                 else { lock.enabled = false }
             })) { Label("Lock journal and check-ins", systemImage: "faceid") }
         } footer: {
             Text("Asks for Face ID or your passcode before opening them.")
         }
         .listRowBackground(palette.card)
+        .alert("Set a passcode first", isPresented: $needsPasscode) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The lock uses your iPhone\u{2019}s Face ID or passcode. Turn on a passcode in Settings \u{203A} Face ID & Passcode, then try again.")
+        }
     }
 }
 
@@ -198,13 +214,21 @@ struct Avatar: View {
     var size: CGFloat = 36
     @Environment(\.palette) private var palette
 
+    /// Photos load only from our own storage or Google sign-in pictures: a profile can't point the
+    /// app at a tracking server to log other members' IP addresses.
+    static func safeURL(_ raw: String?) -> URL? {
+        guard let raw, let u = URL(string: raw), u.scheme == "https", let host = u.host?.lowercased() else { return nil }
+        let own = (Bundle.main.infoDictionary?["SUPABASE_URL"] as? String).flatMap { URL(string: $0)?.host?.lowercased() }
+        return host == own || host.hasSuffix(".googleusercontent.com") ? u : nil
+    }
+
     private var initials: String {
         let parts = (name ?? "?").split(separator: " ").prefix(2).compactMap(\.first)
         return parts.isEmpty ? "?" : String(parts).uppercased()
     }
 
     var body: some View {
-        AsyncImage(url: url.flatMap(URL.init(string:))) { phase in
+        AsyncImage(url: Self.safeURL(url)) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else {

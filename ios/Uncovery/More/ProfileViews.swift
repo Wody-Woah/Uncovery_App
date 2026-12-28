@@ -309,7 +309,7 @@ struct PartnersView: View {
             for m in ms where firstGroup[m.user_id] == nil { firstGroup[m.user_id] = gname[m.group_id] ?? "" }
             let uids = Array(firstGroup.keys)
             if !uids.isEmpty {
-                let ps: [MiniProfile] = (try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: uids).execute().value) ?? []
+                let ps: [MiniProfile] = (try? await supabase.from("public_profiles").select("id, display_name, avatar_url").in("id", values: uids).execute().value) ?? []
                 candidates = ps.map { ($0, firstGroup[$0.id] ?? "") }.sorted { $0.0.name < $1.0.name }
             }
         }

@@ -446,7 +446,13 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					09F05D8E93376EFA25A1308A = {
+						DevelopmentTeam = Z88JXJDN7R;
+						ProvisioningStyle = Automatic;
 						TestTargetID = E7A7671A853ED56C6BE59A24;
+					};
+					E7A7671A853ED56C6BE59A24 = {
+						DevelopmentTeam = Z88JXJDN7R;
+						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -576,7 +582,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Uncovery;
@@ -661,7 +669,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Uncovery;
@@ -686,6 +696,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -768,6 +780,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

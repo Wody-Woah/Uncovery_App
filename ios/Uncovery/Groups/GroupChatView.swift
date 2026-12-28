@@ -98,7 +98,7 @@ final class ChatModel {
     private func ensureProfiles(_ ids: [String]) async {
         let missing = Array(Set(ids.filter { !$0.isEmpty && profiles[$0] == nil }))
         guard !missing.isEmpty else { return }
-        let rows: [MiniProfile] = (try? await supabase.from("profiles").select("id, display_name, avatar_url")
+        let rows: [MiniProfile] = (try? await supabase.from("public_profiles").select("id, display_name, avatar_url")
             .in("id", values: missing).execute().value) ?? []
         for p in rows { profiles[p.id] = p }
     }

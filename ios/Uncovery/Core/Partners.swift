@@ -28,8 +28,25 @@ enum Partners {
             try await supabase.from("partner_alerts").insert(rows).execute()
             return partners.count
         } catch {
-            return nil
+            // The server allows 5 alerts an hour; past that they were already told just now.
+            return "\(error)".contains("were just told") ? partners.count : nil
         }
+    }
+
+    /// tel: and sms: links built only from digits (and a leading +), with the message body encoded
+    /// so a name can't add parameters.
+    static func callURL(_ phone: String) -> URL? {
+        let p = cleanPhone(phone)
+        return p.count >= 7 ? URL(string: "tel:\(p)") : nil
+    }
+
+    static func textURL(_ phone: String, body: String) -> URL? {
+        let p = cleanPhone(phone)
+        guard p.count >= 7 else { return nil }
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: " .,!?'\u{2019}-")
+        let b = (body.addingPercentEncoding(withAllowedCharacters: allowed) ?? "").replacingOccurrences(of: " ", with: "%20")
+        return URL(string: "sms:\(p)&body=\(b)")
     }
 
     /// Stops being someone's partner. False when the server kept the row.
@@ -84,7 +101,7 @@ enum Partners {
 
     static func profiles(_ ids: [String]) async -> [MiniProfile] {
         guard !ids.isEmpty else { return [] }
-        let found: [MiniProfile] = (try? await supabase.from("profiles").select("id, display_name, avatar_url")
+        let found: [MiniProfile] = (try? await supabase.from("public_profiles").select("id, display_name, avatar_url")
             .in("id", values: ids).execute().value) ?? []
         // Someone whose profile can't be read still counts; they show as "Member".
         return ids.map { id in found.first { $0.id == id } ?? MiniProfile(id: id, displayName: nil, avatarUrl: nil) }

@@ -248,7 +248,7 @@ extension PartnerTests {
         app.swipeUp(); sleep(1); snap("m08-journey-mid")
         app.swipeUp(); app.swipeUp(); sleep(1); snap("m09-journey-badges")
         tapTab("Groups"); snap("m10-groups")
-        if open("Claude Test Group") { sleep(2); snap("m11-chat"); back() }
+        if open("Hope Circle") { sleep(2); snap("m11-chat"); back() }
         tapTab("Journal"); snap("m12-journal")
         tapTab("More"); app.swipeDown(); sleep(1); snap("m13-more-top")
         app.swipeUp(); sleep(1); snap("m14-more-mid")
@@ -258,5 +258,25 @@ extension PartnerTests {
         if open("Accountability partners") { snap("m17-partners"); back() }
         if open("Support the developer") { snap("m18-tips"); back() }
         if open("Blocked people") { snap("m19-blocked"); back() }
+    }
+}
+
+extension PartnerTests {
+    /// Post MESSAGE in GROUP (defaults: Hope Circle).
+    func testN_PostMessage() {
+        let env = ProcessInfo.processInfo.environment
+        let group = env["GROUP"] ?? "Hope Circle"
+        guard let message = env["MESSAGE"], !message.isEmpty else { XCTFail("MESSAGE missing"); return }
+        if !app.tabBars.buttons["Groups"].exists { app.swipeDown(); sleep(1) }
+        app.tabBars.buttons["Groups"].tap(); sleep(2)
+        let row = app.staticTexts[group].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "group \(group) not found")
+        row.tap(); sleep(3)
+        let field = app.textFields["Share your thoughts…"].firstMatch.exists ? app.textFields["Share your thoughts…"].firstMatch : app.textViews.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText(message)
+        app.buttons["Send"].firstMatch.tap(); sleep(3)
+        snap("n1-posted")
+        print("POSTED: \(el(message).exists)")
     }
 }

@@ -556,7 +556,7 @@ struct ReportsAdminView: View {
         let uids = Array(Set(reports.flatMap { [$0.reporter_user_id, $0.reported_user_id].compactMap { $0 } }))
         guard !gids.isEmpty else { return }
         async let g: [NameRow]? = try? supabase.from("groups").select("id, name").in("id", values: gids).execute().value
-        async let p: [DisplayNameRow]? = try? supabase.from("profiles").select("id, display_name").in("id", values: uids).execute().value
+        async let p: [DisplayNameRow]? = try? supabase.from("public_profiles").select("id, display_name").in("id", values: uids).execute().value
         async let b: [BanRow]? = try? supabase.from("group_bans").select("group_id, user_id").in("group_id", values: gids).execute().value
         groups = Dictionary(((await g) ?? []).map { ($0.id, $0.name ?? "Group") }, uniquingKeysWith: { a, _ in a })
         names = Dictionary(((await p) ?? []).map { ($0.id, $0.display_name ?? "") }, uniquingKeysWith: { a, _ in a })
@@ -697,7 +697,7 @@ struct BugReportsAdminView: View {
             .eq("status", value: status).order("created_at", ascending: false).limit(200).execute().value) ?? []
         let uids = Array(Set(rows.compactMap(\.user_id)))
         guard !uids.isEmpty else { return }
-        let p: [DisplayNameRow] = (try? await supabase.from("profiles").select("id, display_name")
+        let p: [DisplayNameRow] = (try? await supabase.from("public_profiles").select("id, display_name")
             .in("id", values: uids).execute().value) ?? []
         names = Dictionary(p.compactMap { r in r.display_name.flatMap { $0.isEmpty ? nil : (r.id, $0) } }, uniquingKeysWith: { a, _ in a })
     }

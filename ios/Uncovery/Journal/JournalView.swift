@@ -16,6 +16,12 @@ final class AppLock {
 
     func lock() { unlocked = false }
 
+    /// The phone has Face ID, Touch ID or a passcode. Without one the lock can't protect anything.
+    static var deviceCanLock: Bool {
+        var err: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &err)
+    }
+
     @discardableResult
     func authenticate(reason: String = "Unlock your journal and check-ins") async -> Bool {
         let ctx = LAContext()
