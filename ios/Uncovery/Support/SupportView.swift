@@ -62,7 +62,7 @@ struct SupportView: View {
                     verseIndex = Int.random(in: 0..<verses.count); mode = .verse
                 }
                 option(told == 2 ? "Your partners have been told" : told == 1 ? "Sending…" : "Tell my accountability partners",
-                       told == 2 ? "They\u{2019}ll see you asked for support. Stay here with us while they reach out." : partnerLine,
+                       told == 2 ? "They\u{2019}ll see it the next time they open the app. Stay here with us while they reach out." : partnerLine,
                        icon: "person.2.fill") {
                     // With no partners yet, the same row opens the picker instead of a separate link.
                     if partners.isEmpty { pickPartners = true } else { Task { await tellPartners() } }
@@ -217,24 +217,14 @@ struct SupportView: View {
             .order("sort_order").execute().value, !rows.isEmpty {
             verses = rows
         }
-        let ids: [String] = ((try? await supabase.from("profile_partners").select("partner_id").eq("user_id", value: uid)
-            .execute().value as [[String: String]]) ?? []).compactMap { $0["partner_id"] }
-        if !ids.isEmpty {
-            partners = (try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: ids).execute().value) ?? []
-        }
+        partners = await Partners.mine(uid)
     }
 
-    /// Records the alert. Partners see it in the app; a push notification follows with APNs in phase 4.
+    /// Records the alert; partners see it at the top of Today (push notifications come later).
     private func tellPartners() async {
         guard let uid = session.user?.id.uuidString.lowercased(), told == 0, !partners.isEmpty else { return }
         told = 1
-        let rows = partners.map { ["user_id": uid, "partner_id": $0.id, "kind": "support"] }
-        do {
-            try await supabase.from("partner_alerts").insert(rows).execute()
-            told = 2
-        } catch {
-            told = 0
-        }
+        told = await Partners.tell(uid, kind: "support", to: partners) == nil ? 0 : 2
     }
 }
 

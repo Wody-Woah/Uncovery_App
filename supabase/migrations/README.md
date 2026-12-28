@@ -10,6 +10,8 @@ a file is safe.
 | 1 | `0001_phase1_theme_profiles_flags.sql` | `profiles`: theme_mode, intent, daily_spend, streak_freezes, grace_days_used, grace_awarded_on, reminder_hour, evening_checkin_hour, missed_day_nudge, timezone. `devotions.reflection_question`. `user_flags`: has_seen_onboarding, shown_streak_milestones, shown_clean_milestones, read_update_ids, notif_prompt_seen. New table `profile_partners`. RPC `get_groups_read_today(uuid[])`. |
 | 2 | `0002_phase2_groups_compliance.sql` | `blocked_users` + RLS and message hiding, `blocked_terms` + insert trigger on `group_messages`, system messages (`group_messages.is_system`), `delete_my_account()`, `post_daily_question()`. |
 | 3 | `0003_phase3_recovery.sql` | `support_verses` (seeded), `partner_alerts`, `check_ins`, `milestone_quotes` (seeded). |
+| 4 | `0004_partner_step_down.sql` | Policy letting a partner remove themselves from `profile_partners` (step down). |
+| 5 | `0005_partner_contacts.sql` | `partner_contacts`: optional phone number readable only by the owner and the partners they chose. |
 
 After running them:
 

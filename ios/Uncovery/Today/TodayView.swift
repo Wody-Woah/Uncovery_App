@@ -46,6 +46,8 @@ struct TodayView: View {
     @State private var showCheckIn = false
     @State private var checkedInToday = true
     @State private var milestone: CleanTime.Milestone?
+    @State private var inbox = PartnerInbox()
+    @Environment(\.openURL) private var openURL
     /// One-time introduction to listening for people who onboarded before voices existed.
     @AppStorage("uncovery_listen_intro_seen") private var listenIntroSeen = false
 
@@ -64,6 +66,8 @@ struct TodayView: View {
                     if !loaded {
                         skeleton
                     } else {
+                        ForEach(inbox.alerts) { partnerAlertCard($0) }
+                        if !inbox.newPickers.isEmpty { chosenCard }
                         if let devotion {
                             if readToday { readCard(devotion) } else { heroCard(devotion) }
                         } else {
@@ -153,6 +157,8 @@ struct TodayView: View {
                             LinearGradient(colors: [Palette.light.navy.opacity(0.3), Palette.light.navy.opacity(0.5), Palette.light.navy],
                                            startPoint: .top, endPoint: .bottom)
                         }
+                        // The filled photo overflows this band; it must not catch taps meant for cards above.
+                        .allowsHitTesting(false)
                     }
                     .overlay(alignment: .top) {
                         HStack(alignment: .top) {
@@ -181,6 +187,7 @@ struct TodayView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.top, 18)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -393,6 +400,123 @@ struct TodayView: View {
         .buttonStyle(.plain)
     }
 
+    // MARK: Accountability partners
+
+    /// Someone who chose this person as a partner asked for support.
+    private func partnerAlertCard(_ a: PartnerAlert) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Avatar(url: a.from.avatarUrl, name: a.from.displayName, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(a.from.firstName) is having a hard moment").font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                    Text(a.kind == "safety"
+                         ? "They asked you to reach out right now. A call or a message could matter tonight."
+                         : "They asked their accountability partners for support. A quick message is enough.")
+                        .font(.caption).foregroundStyle(palette.muted)
+                }
+            }
+            if let phone = a.phone {
+                HStack(spacing: 10) {
+                    Button {
+                        dismissAlert(a)
+                        if let u = URL(string: "tel:\(phone)") { openURL(u) }
+                    } label: {
+                        Label("Call \(a.from.firstName)", systemImage: "phone.fill")
+                            .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(palette.sunrise)
+                    Button {
+                        dismissAlert(a)
+                        let body = "Hey \(a.from.firstName), I got your message. I\u{2019}m here.".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                        if let u = URL(string: "sms:\(phone)&body=\(body)") { openURL(u) }
+                    } label: {
+                        Label("Text \(a.from.firstName)", systemImage: "message.fill")
+                            .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(palette.steel)
+                }
+            }
+            HStack(spacing: 10) {
+                if let gid = a.groupId, a.phone == nil {
+                    Button {
+                        dismissAlert(a)
+                        path.append(ChatRoute(groupId: gid))
+                    } label: {
+                        Text("Send a message").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(palette.sunrise)
+                }
+                Button {
+                    dismissAlert(a)
+                } label: {
+                    Text("I\u{2019}ve reached out").font(.subheadline).frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.glass)
+            }
+        }
+        .padding(14)
+        .cardSurface(radius: 16)
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.sunrise.opacity(0.6), lineWidth: 1.5))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func dismissAlert(_ a: PartnerAlert) {
+        Task { await PartnerInbox.markSeen(a) }
+        afterTap { inbox.alerts.removeAll { $0.id == a.id } }
+    }
+
+    /// Removes a card once the tap has finished, so the card below doesn't slide under the
+    /// finger and catch the same tap (the devotion card is a link).
+    private func afterTap(_ change: @escaping () -> Void) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(.easeOut(duration: 0.25)) { change() }
+        }
+    }
+
+    /// People who recently chose this person as a partner, shown once.
+    private var chosenCard: some View {
+        let names = inbox.newPickers.map(\.firstName)
+        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "person.2.fill")
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 36, height: 36)
+                    .background(palette.accent.opacity(0.15), in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(list) chose you as \(names.count == 1 ? "an accountability partner" : "accountability partners")")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                    Text("If \(names.count == 1 ? "they" : "any of them") ever ask for support, you\u{2019}ll see it here at the top of Today.")
+                        .font(.caption).foregroundStyle(palette.muted)
+                }
+            }
+            HStack(spacing: 10) {
+                Button {
+                    PartnerInbox.acknowledge(inbox.newPickers)
+                    afterTap { inbox.newPickers = [] }
+                } label: {
+                    Text("Got it").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(palette.steel)
+                NavigationLink {
+                    PartnersView()
+                        .onAppear { PartnerInbox.acknowledge(inbox.newPickers) }
+                        .onDisappear { inbox.newPickers = [] }
+                } label: {
+                    Text("Manage").font(.subheadline).frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.glass)
+            }
+        }
+        .padding(14)
+        .cardSurface(radius: 16)
+    }
+
     private var supportStrip: some View {
         Button { showCrisis = true } label: {
             HStack(spacing: 12) {
@@ -511,6 +635,7 @@ struct TodayView: View {
             .select("read_on").eq("user_id", value: userId)
             .order("read_on", ascending: false).limit(800)
             .execute().value
+        async let box = PartnerInbox.load(userId.uuidString.lowercased())
         // Same daily-active tracking the web home does.
         Task { _ = try? await supabase.rpc("record_user_activity").execute() }
 
@@ -518,6 +643,8 @@ struct TodayView: View {
         themeTitle = await theme?.theme_title
         let allReads = (await readRows ?? []).map(\.read_on)
         reads = Self.showcaseHideRead ? allReads.filter { $0 != today } : allReads
+        // Partner cards sit at the top: have them before the first layout, so nothing jumps.
+        inbox = await box
         loaded = true
 
         // Grace days: spend one on a missed yesterday, earn one every 7 reads.

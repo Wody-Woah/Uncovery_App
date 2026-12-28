@@ -199,9 +199,17 @@ struct PartnersView: View {
     @Environment(\.palette) private var palette
     @State private var partners: [MiniProfile] = []
     @State private var candidates: [(profile: MiniProfile, group: String)] = []
+    @State private var choseMe: [MiniProfile] = []
+    @State private var stepDownFailed = false
+    @State private var phone = ""
+    @State private var savedPhone = ""
+    @State private var phoneStatus: String?
     @State private var loaded = false
 
     private var uid: String { session.user?.id.uuidString.lowercased() ?? "" }
+    private var available: [(profile: MiniProfile, group: String)] {
+        candidates.filter { c in !partners.contains { $0.id == c.profile.id } }
+    }
 
     var body: some View {
         List {
@@ -220,10 +228,41 @@ struct PartnersView: View {
             } footer: {
                 Text("When you tap \u{201C}Tell my accountability partners\u{201D} on the support screen, these people are told you\u{2019}re having a hard moment. Nothing else is shared.")
             }
-            if partners.count < 3 {
+            Section {
+                HStack {
+                    TextField("Your phone number", text: $phone)
+                        .keyboardType(.phonePad)
+                        .textContentType(.telephoneNumber)
+                        .foregroundStyle(palette.ink)
+                    if Partners.cleanPhone(phone) != savedPhone {
+                        Button("Save") { Task { await savePhone() } }
+                            .fontWeight(.semibold)
+                    }
+                }
+            } header: {
+                Text("Let your partners call or text you")
+            } footer: {
+                Text(phoneStatus ?? "Optional. Only the partners you choose can see it, and only so they can call or text you when you ask for support. Clear it any time.")
+            }
+            if !choseMe.isEmpty {
+                Section {
+                    ForEach(choseMe, id: \.id) { p in
+                        HStack(spacing: 12) {
+                            Avatar(url: p.avatarUrl, name: p.displayName, size: 34)
+                            Text(p.name).foregroundStyle(palette.ink)
+                        }
+                        .swipeActions { Button("Step down", role: .destructive) { Task { await stepDown(p) } } }
+                    }
+                } header: {
+                    Text("People who count on you")
+                } footer: {
+                    Text("These people chose you as a partner. If they ask for support, you\u{2019}ll see it at the top of Today. Swipe to step down; they won\u{2019}t be notified.")
+                }
+            }
+            if partners.count < 3 && (!available.isEmpty || (loaded && candidates.isEmpty)) {
                 Section("From your groups") {
                     if loaded && candidates.isEmpty { Text("Join a group to pick partners from its members.").foregroundStyle(palette.muted) }
-                    ForEach(candidates.filter { c in !partners.contains { $0.id == c.profile.id } }, id: \.profile.id) { c in
+                    ForEach(available, id: \.profile.id) { c in
                         Button { Task { await add(c.profile) } } label: {
                             HStack(spacing: 12) {
                                 Avatar(url: c.profile.avatarUrl, name: c.profile.displayName, size: 34)
@@ -247,14 +286,21 @@ struct PartnersView: View {
         .navigationTitle("Accountability partners")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .alert("Couldn\u{2019}t step down", isPresented: $stepDownFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again in a moment.")
+        }
     }
 
     private func load() async {
-        struct P: Decodable { let partner_id: String }
-        let ids = ((try? await supabase.from("profile_partners").select("partner_id").eq("user_id", value: uid).execute().value as [P]) ?? []).map(\.partner_id)
-        if !ids.isEmpty {
-            partners = (try? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", values: ids).execute().value) ?? []
-        }
+        async let mine = Partners.mine(uid)
+        async let them = Partners.choseMe(uid)
+        async let myPhone = Partners.myPhone(uid)
+        partners = await mine
+        choseMe = await them
+        savedPhone = await myPhone
+        phone = savedPhone
         let gids = ((try? await supabase.from("group_members").select("group_id").eq("user_id", value: uid).execute().value as [GroupIdRow]) ?? []).map(\.group_id)
         if !gids.isEmpty {
             let gs: [ChatGroup] = (try? await supabase.from("groups").select("id, name, description, is_public").in("id", values: gids).execute().value) ?? []
@@ -277,6 +323,29 @@ struct PartnersView: View {
         partners.append(p)
         do { try await supabase.from("profile_partners").insert(["user_id": uid, "partner_id": p.id]).execute() }
         catch { partners.removeAll { $0.id == p.id } }
+    }
+
+    private func savePhone() async {
+        let clean = Partners.cleanPhone(phone)
+        if !clean.isEmpty && clean.filter(\.isNumber).count < 7 {
+            phoneStatus = "That number looks too short."
+            return
+        }
+        if await Partners.savePhone(uid, phone) {
+            savedPhone = clean
+            phone = clean
+            phoneStatus = clean.isEmpty ? "Removed. Your partners can still see your alerts in the app." : "Saved. Your partners can call or text you when you ask for support."
+        } else {
+            phoneStatus = "Couldn\u{2019}t save right now. Please try again."
+        }
+    }
+
+    private func stepDown(_ p: MiniProfile) async {
+        choseMe.removeAll { $0.id == p.id }
+        if !(await Partners.stepDown(uid, from: p.id)) {
+            choseMe = await Partners.choseMe(uid)
+            stepDownFailed = true
+        }
     }
 
     private func remove(_ p: MiniProfile) async {

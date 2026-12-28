@@ -39,11 +39,16 @@ nonisolated enum Safety {
     }
 }
 
-/// The safety card from components/SafetyCard.tsx. "Tell my partners" arrives with partners in phase 3.
+/// The safety card from components/SafetyCard.tsx: 988, the crisis text line, and "Tell my partners"
+/// for people who have chosen partners. Nothing the person wrote is sent.
 struct SafetyCardView: View {
     let kind: Safety.Kind
     var compact = false
     @Environment(\.openURL) private var openURL
+    @Environment(AppSession.self) private var session
+    @State private var partners: [MiniProfile] = []
+    /// 0 idle, 1 sending, 2 told.
+    @State private var told = 0
 
     private let ink = Color(hex: 0x1E2A3A)
     private let navy = Color(hex: 0x1E3A52)
@@ -81,6 +86,21 @@ struct SafetyCardView: View {
                     .foregroundStyle(.white)
                     .background(navy, in: .rect(cornerRadius: 12))
             }
+            if !partners.isEmpty {
+                Button {
+                    guard told == 0, let uid = session.user?.id.uuidString.lowercased() else { return }
+                    told = 1
+                    Task { told = await Partners.tell(uid, kind: "safety", to: partners) == nil ? 0 : 2 }
+                } label: {
+                    Label(told == 2 ? "Your partners have been told" : told == 1 ? "Sending\u{2026}" : "Tell my accountability partners",
+                          systemImage: told == 2 ? "checkmark" : "person.2.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(navy)
+                        .background(RoundedRectangle(cornerRadius: 12).stroke(navy, lineWidth: 1.5))
+                }
+                .disabled(told != 0)
+            }
             Text("If you are in immediate danger, call 911. The Uncovery is a devotional, not a crisis service, but these people are.")
                 .font(.caption)
                 .foregroundStyle(Color(hex: 0x6B7684))
@@ -88,5 +108,8 @@ struct SafetyCardView: View {
         .padding(18)
         .background(Color(hex: 0xF7F1E6), in: .rect(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Palette.light.gold, lineWidth: 2))
+        .task {
+            if let uid = session.user?.id.uuidString.lowercased() { partners = await Partners.mine(uid) }
+        }
     }
 }

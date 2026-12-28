@@ -92,6 +92,10 @@ struct DeleteAccountView: View {
         defer { busy = false }
         error = nil
         do {
+            // The profile photo lives in storage, outside the tables delete_my_account clears.
+            if let uid = session.user?.id.uuidString.lowercased() {
+                _ = try? await supabase.storage.from("avatars").remove(paths: ["\(uid)/avatar.jpg"])
+            }
             try await supabase.rpc("delete_my_account").execute()
             await session.signOut()
         } catch {
