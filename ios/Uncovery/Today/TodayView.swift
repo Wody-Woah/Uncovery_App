@@ -73,6 +73,7 @@ struct TodayView: View {
                         } else {
                             emptyCard
                         }
+                        otherDayRow
                         if !listenIntroSeen { listenIntroCard }
                         if (isEvening && !checkedInToday) || Self.showcaseCheckIn { checkInCard }
                         tiles
@@ -109,6 +110,7 @@ struct TodayView: View {
             .navigationDestination(for: ReaderRoute.self) { route in
                 ReaderView(route: route, onRead: { Task { await load() } })
             }
+            .navigationDestination(for: BrowseRoute.self) { _ in BrowseView(reads: Set(reads)) }
             .toolbar(.hidden, for: .navigationBar)
         }
     }
@@ -515,6 +517,29 @@ struct TodayView: View {
         }
         .padding(14)
         .cardSurface(radius: 16)
+    }
+
+    /// Opens the book as a calendar so any day's devotion can be read, not only today's.
+    private var otherDayRow: some View {
+        NavigationLink(value: BrowseRoute()) {
+            HStack(spacing: 12) {
+                Image(systemName: "calendar")
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 36, height: 36)
+                    .background(palette.accent.opacity(0.14), in: .rect(cornerRadius: 12))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Read another day").font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+                    Text("Pick any day of the year from the calendar.")
+                        .font(.caption).foregroundStyle(palette.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(palette.muted)
+            }
+            .padding(14)
+            .cardSurface(radius: 16)
+        }
+        .buttonStyle(.plain)
     }
 
     private var supportStrip: some View {

@@ -32,7 +32,10 @@ private actor KokoroWorker {
     func load(cacheDir: URL, offline: Bool, progress: @escaping @Sendable (Double) -> Void) async throws {
         if model != nil { return }
         let loaded = try await KokoroTTSModel.fromPretrained(
-            modelId: Narrator.modelId, cacheDir: cacheDir, offlineMode: offline, warmUp: false,
+            // Neural Engine and CPU only. Left to choose (.all), Core ML put some sentences on the GPU,
+            // where Metal aborts the whole app (TestFlight crash, iPhone 17 Pro Max, iOS 27.2).
+            modelId: Narrator.modelId, cacheDir: cacheDir, offlineMode: offline,
+            computeUnits: .cpuAndNeuralEngine, warmUp: false,
             progressHandler: { fraction, _ in progress(fraction) })
         // The engine garbles some words with endings ("believed", "restored").
         // Pronunciations.json corrects every such word in the devotions, matching reference Kokoro.
@@ -47,12 +50,16 @@ private actor KokoroWorker {
 
     func synthesize(_ text: String, voice: String, speed: Float) throws -> [Float] {
         guard let model else { return [] }
+        Narrator.markInFlight(true)
+        defer { Narrator.markInFlight(false) }
         return try model.synthesize(text: text, voice: voice, language: "en", speed: speed)
     }
 
     /// A tiny synthesis: false (or a throw) when Core ML can't run the graph on this device.
     func check() throws -> Bool {
         guard let model else { return false }
+        Narrator.markInFlight(true)
+        defer { Narrator.markInFlight(false) }
         return try !model.synthesize(text: "Hello.", voice: "af_heart", language: "en", speed: 1).isEmpty
     }
 
@@ -77,6 +84,10 @@ final class Narrator {
     static let speedKey = "uncovery_listen_speed"
     /// Set when the model is on disk but failed to run, so launch doesn't claim it's ready.
     static let brokenKey = "uncovery_kokoro_broken"
+    /// Set only while Kokoro is generating audio. Still set at launch means the app died inside
+    /// the engine (a Core ML or Metal abort can't be caught), so natural voices are turned off.
+    nonisolated static let inFlightKey = "uncovery_kokoro_in_flight"
+    nonisolated static func markInFlight(_ on: Bool) { UserDefaults.standard.set(on, forKey: inFlightKey) }
     static let downloadSizeText = "about 90 MB"
 
     enum ModelState: Equatable { case absent, downloading(Double), ready, failed }
@@ -144,8 +155,12 @@ final class Narrator {
             try? FileManager.default.removeItem(at: Self.cacheDir.deletingLastPathComponent())
         }
         #endif
+        if d.bool(forKey: Self.inFlightKey) {
+            d.set(false, forKey: Self.inFlightKey)
+            d.set(true, forKey: Self.brokenKey)
+        }
         if Self.modelOnDisk {
-            modelState = UserDefaults.standard.bool(forKey: Self.brokenKey) ? .failed : .ready
+            modelState = d.bool(forKey: Self.brokenKey) ? .failed : .ready
         }
         setupRemoteCommands()
         pathMonitor.pathUpdateHandler = { path in

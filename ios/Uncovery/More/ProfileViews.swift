@@ -470,7 +470,7 @@ struct VoicePickerView: View {
     private var downloadFooter: String {
         switch narrator.modelState {
         case .ready: "All natural voices are on this phone and work offline."
-        case .failed: "The phone voice reads in the meantime. Natural voices need a recent iPhone; they can\u{2019}t run in the Xcode simulator."
+        case .failed: "The phone voice reads in the meantime. You can try the natural voices again any time."
         default: "The natural voices share one download (\(Narrator.downloadSizeText)). Until it finishes, the phone voice reads."
         }
     }

@@ -42,10 +42,11 @@ struct JourneyView: View {
             .navigationTitle("Your journey")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { BrowseView(reads: Set(reads)) } label: { Label("Calendar", systemImage: "calendar") }
+                    NavigationLink(value: BrowseRoute()) { Label("Calendar", systemImage: "calendar") }
                 }
             }
             .navigationDestination(for: ReaderRoute.self) { r in ReaderView(route: r) }
+            .navigationDestination(for: BrowseRoute.self) { _ in BrowseView(reads: Set(reads)) }
             .refreshable { await load() }
             .task { await load() }
         }
@@ -329,6 +330,9 @@ struct JourneyView: View {
     }
 }
 
+/// Opens BrowseView as a navigation value, like every other screen in these stacks.
+struct BrowseRoute: Hashable {}
+
 /// app/browse: the book as a calendar. Read days are filled; tap any day to read it.
 struct BrowseView: View {
     let reads: Set<String>
@@ -376,6 +380,7 @@ struct BrowseView: View {
                 }
                 Text("Filled days are ones you read this year. Any day of the book is open to read.")
                     .font(.caption).foregroundStyle(palette.muted)
+                    .readableOnPhoto()
             }
             .padding(18)
         }
