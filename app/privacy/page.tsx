@@ -2,16 +2,16 @@ export default function PrivacyPage() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-12">
       <h1 className="text-3xl font-semibold text-white mb-2">Privacy Policy</h1>
-      <p className="text-sm text-white/50 mb-10">Last updated: March 17, 2025</p>
+      <p className="text-sm text-white/50 mb-10">Last updated: December 28, 2026</p>
 
       <div className="space-y-8 text-white/80 leading-relaxed">
 
         <section>
           <h2 className="text-lg font-semibold text-white mb-3">1. Who We Are</h2>
           <p>
-            The Uncovery Devotional is a daily devotional app created to support people in recovery,
-            faith, and personal growth. This app is operated by The Uncovery Devotional team. If you
-            have any questions about this policy, you can contact us at{' '}
+            The Uncovery Devotional is a daily devotional app for people in recovery, available on
+            the web and on iPhone. This policy covers both. If you have any questions about it, contact
+            us at{' '}
             <a href="mailto:george@rootawakeningfarm.org" className="text-blue-400 underline">
               george@rootawakeningfarm.org
             </a>.
@@ -20,67 +20,114 @@ export default function PrivacyPage() {
 
         <section>
           <h2 className="text-lg font-semibold text-white mb-3">2. What Information We Collect</h2>
-          <p className="mb-3">When you use this app, we collect the following information:</p>
+          <p className="mb-3">We only collect what the app needs to work. Depending on the features you use, that includes:</p>
           <ul className="list-disc list-inside space-y-2 pl-2">
-            <li><strong>Account information</strong> — your name and email address when you create an account</li>
-            <li><strong>Reading activity</strong> — which devotions you have read and when, used to calculate your reading streak</li>
-            <li><strong>Journal entries</strong> — any notes or reflections you choose to write inside the app</li>
-            <li><strong>Bookmarks</strong> — devotions you save for later</li>
-            <li><strong>Group activity</strong> — messages you send in Small Groups, reactions to messages, and group membership</li>
-            <li><strong>Profile information</strong> — your display name, which is shown to other members of your Small Groups</li>
+            <li><strong>Account information</strong> — your name and email address. If you sign in with Apple or Google, we receive the name and email they share with us (Apple lets you hide your email).</li>
+            <li><strong>Profile</strong> — your display name and, if you add one, a profile photo. These are shown to members of groups you join.</li>
+            <li><strong>Recovery information</strong> — your clean date and the milestones you reach, if you choose to enter them.</li>
+            <li><strong>Check-ins</strong> — your daily check-ins: whether you stayed clean, your mood, what you are grateful for, and any note you add.</li>
+            <li><strong>Reading activity</strong> — which devotions you read and when, used for your streak and progress.</li>
+            <li><strong>Journal entries, highlights, and bookmarks</strong> — notes and reflections you write and devotions you save.</li>
+            <li><strong>Group activity</strong> — groups you join, messages you send, reactions, read receipts, and any reports or blocks you make.</li>
+            <li><strong>Accountability partners</strong> — the people you choose as partners, the phone number you add so they can call or text you, and the alerts you send when you ask for help.</li>
+            <li><strong>Settings</strong> — your time zone, reminder time, and app preferences.</li>
+            <li><strong>Bug reports</strong> — what you write when you report a problem, plus your app version and device model.</li>
+            <li><strong>Usage</strong> — the days you open the app, so we can count active users. We do not track what you tap or how you move through the app.</li>
+            <li><strong>Notifications</strong> — on the web, if you turn on notifications, a push subscription for your browser. On iPhone, reminders are scheduled on your phone and nothing is sent to us.</li>
           </ul>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-white mb-3">3. How We Use Your Information</h2>
-          <p className="mb-3">We use the information we collect to:</p>
+          <h2 className="text-lg font-semibold text-white mb-3">3. Information That Stays on Your Device</h2>
           <ul className="list-disc list-inside space-y-2 pl-2">
-            <li>Provide you access to your account and personal content</li>
-            <li>Display your reading streak and devotional progress</li>
-            <li>Enable Small Groups features including group chat and member lists</li>
-            <li>Send you account-related emails (such as password resets)</li>
-            <li>Improve the app experience over time</li>
+            <li><strong>Face ID and passcode</strong> — if you lock your journal, your iPhone checks your face or passcode. We never receive biometric data.</li>
+            <li><strong>Natural voices</strong> — the voices that read devotions aloud run entirely on your iPhone. The text being read is never sent anywhere.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-semibold text-white mb-3">4. Who Can See What</h2>
+          <ul className="list-disc list-inside space-y-2 pl-2">
+            <li><strong>Only you</strong> — your journal, highlights, bookmarks, check-ins, clean date, and reading history.</li>
+            <li><strong>Members of your groups</strong> — your display name, profile photo, the messages you post, and whether you read that day&apos;s devotion.</li>
+            <li><strong>Your accountability partners</strong> — the alerts you send them and your phone number, so they can reach you.</li>
+            <li><strong>The app&apos;s administrators</strong> — reports of messages that break the community rules, bug reports, and basic account details needed to run and protect the app.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-semibold text-white mb-3">5. How We Use Your Information</h2>
+          <p className="mb-3">We use your information to:</p>
+          <ul className="list-disc list-inside space-y-2 pl-2">
+            <li>Run your account and show your personal content</li>
+            <li>Show your streaks, clean time, milestones, and progress</li>
+            <li>Run groups, group chat, and accountability partner alerts</li>
+            <li>Send reminders and notifications you turn on</li>
+            <li>Send account emails, such as password resets</li>
+            <li>Keep the community safe and respond to reports</li>
+            <li>Fix problems and improve the app</li>
           </ul>
           <p className="mt-3">
-            We do not sell your personal information to any third party. We do not use your data
-            for advertising purposes.
+            We do not sell your personal information. We do not show ads, and we do not use your
+            information for advertising or share it with data brokers.
           </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-white mb-3">4. How We Store Your Information</h2>
+          <h2 className="text-lg font-semibold text-white mb-3">6. Tips and Monthly Support</h2>
           <p>
-            Your data is stored securely using Supabase, a trusted database and authentication
-            provider. All data is encrypted in transit using HTTPS. Access to your data is
-            restricted by row-level security policies, meaning users can only access their own
-            private content such as journal entries and bookmarks.
+            Tips and the monthly supporter option on iPhone are processed by Apple through the App
+            Store. We never see your payment details. Apple tells us that a purchase happened so the
+            app can thank you and show the supporter heart on your profile.
           </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-white mb-3">5. Third-Party Services</h2>
-          <p className="mb-3">This app uses the following third-party services:</p>
-          <ul className="list-disc list-inside space-y-2 pl-2">
-            <li><strong>Supabase</strong> — database, authentication, and real-time messaging</li>
-            <li><strong>Vercel</strong> — web hosting and deployment</li>
-            <li><strong>Resend</strong> — transactional email delivery</li>
-          </ul>
-          <p className="mt-3">
-            Each of these services has its own privacy policy and handles data in accordance with
-            applicable laws.
+          <h2 className="text-lg font-semibold text-white mb-3">7. How We Store Your Information</h2>
+          <p>
+            Your information is stored with Supabase, our database and sign-in provider. It is
+            encrypted in transit, and database security rules make sure each person can only reach the
+            information they are allowed to see.
           </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-white mb-3">6. Your Rights</h2>
-          <p className="mb-3">You have the right to:</p>
+          <h2 className="text-lg font-semibold text-white mb-3">8. Third-Party Services</h2>
+          <p className="mb-3">The app relies on these services, each with its own privacy policy:</p>
           <ul className="list-disc list-inside space-y-2 pl-2">
-            <li>Access the personal information we hold about you</li>
-            <li>Request correction of inaccurate information</li>
-            <li>Request deletion of your account and associated data</li>
+            <li><strong>Supabase</strong> — database, sign-in, file storage, and live chat</li>
+            <li><strong>Vercel</strong> — hosts the website</li>
+            <li><strong>Resend</strong> — sends account emails</li>
+            <li><strong>Apple</strong> — Sign in with Apple, App Store purchases, and crash reports from people who choose to share them with app developers</li>
+            <li><strong>Google</strong> — Sign in with Google, if you use it</li>
+            <li><strong>Hugging Face</strong> — hosts the natural voice files your iPhone downloads once. Like any download, Hugging Face sees the request, but no account information is sent.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-semibold text-white mb-3">9. Keeping and Deleting Your Information</h2>
+          <p className="mb-3">
+            We keep your information while your account is open. You can delete your account at any
+            time on iPhone under More, then Delete my account. On the web, email us and we will delete
+            it for you. Deleting your account permanently removes your profile, journal, check-ins,
+            clean date, reading history, bookmarks, partner connections, and group messages.
+          </p>
+          <p>
+            Bug reports you sent are kept without your name so we can still fix the problem. Copies
+            in backups are removed as the backups expire.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-semibold text-white mb-3">10. Your Rights</h2>
+          <p className="mb-3">You can:</p>
+          <ul className="list-disc list-inside space-y-2 pl-2">
+            <li>See and edit most of your information directly in the app</li>
+            <li>Ask for a copy of the information we hold about you</li>
+            <li>Ask us to correct or delete your information</li>
           </ul>
           <p className="mt-3">
-            To request any of the above, please email us at{' '}
+            To make a request, email{' '}
             <a href="mailto:george@rootawakeningfarm.org" className="text-blue-400 underline">
               george@rootawakeningfarm.org
             </a>{' '}
@@ -89,31 +136,30 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-white mb-3">7. Children&apos;s Privacy</h2>
+          <h2 className="text-lg font-semibold text-white mb-3">11. Children&apos;s Privacy</h2>
           <p>
-            This app is not directed at children under the age of 13. We do not knowingly collect
-            personal information from children under 13. If you believe a child has provided us
-            with their information, please contact us and we will delete it promptly.
+            The app is not meant for children under 13, and we do not knowingly collect information
+            from them. If you believe a child has given us their information, contact us and we will
+            delete it.
           </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-white mb-3">8. Changes to This Policy</h2>
+          <h2 className="text-lg font-semibold text-white mb-3">12. Changes to This Policy</h2>
           <p>
-            We may update this privacy policy from time to time. When we do, we will update the
-            date at the top of this page. Continued use of the app after changes are posted
-            constitutes your acceptance of the updated policy.
+            If we change this policy, we will update the date at the top of this page. If a change
+            affects how your information is used in an important way, we will also let you know in the
+            app.
           </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold text-white mb-3">9. Contact Us</h2>
+          <h2 className="text-lg font-semibold text-white mb-3">13. Contact Us</h2>
           <p>
-            If you have any questions or concerns about this privacy policy or your data, please
-            contact us at:{' '}
+            Questions or concerns about your privacy? Contact us at{' '}
             <a href="mailto:george@rootawakeningfarm.org" className="text-blue-400 underline">
               george@rootawakeningfarm.org
-            </a>
+            </a>.
           </p>
         </section>
 
