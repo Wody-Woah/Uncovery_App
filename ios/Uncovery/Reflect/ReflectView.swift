@@ -69,7 +69,7 @@ struct ReflectView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(palette.ground)
+        .background { AppBackground(forText: true) }
         .navigationTitle("Reflect")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)

@@ -12,6 +12,7 @@ a file is safe.
 | 3 | `0003_phase3_recovery.sql` | `support_verses` (seeded), `partner_alerts`, `check_ins`, `milestone_quotes` (seeded). |
 | 4 | `0004_partner_step_down.sql` | Policy letting a partner remove themselves from `profile_partners` (step down). |
 | 5 | `0005_partner_contacts.sql` | `partner_contacts`: optional phone number readable only by the owner and the partners they chose. |
+| 6 | `0006_bug_reports.sql` | `bug_reports`: "Report a bug" from the app; users file and see their own, admins read and resolve all. 10 per person per day. |
 
 After running them:
 

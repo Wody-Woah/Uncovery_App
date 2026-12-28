@@ -46,7 +46,7 @@ struct LockGate<Content: View>: View {
             }
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(palette.ground)
+            .background { AppBackground() }
             .task { await lock.authenticate() }
         }
     }
@@ -70,7 +70,7 @@ struct JournalView: View {
             LockGate {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Private. Only you can see this.").font(.subheadline).foregroundStyle(palette.muted)
+                        Text("Private. Only you can see this.").font(.subheadline).foregroundStyle(palette.muted).readableOnPhoto()
                         shortcuts
                         if !ready {
                             ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 16).fill(palette.card).frame(height: 110) }
@@ -90,7 +90,7 @@ struct JournalView: View {
                     .padding(.horizontal, 18)
                     .padding(.bottom, 24)
                 }
-                .background(palette.ground)
+                .background { AppBackground() }
                 .refreshable { await load() }
                 .task { await load() }
             }
@@ -241,7 +241,7 @@ struct NoteComposer: View {
                 }
                 .padding(20)
             }
-            .background(palette.ground)
+            .background { AppBackground() }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -283,8 +283,7 @@ struct BookmarksView: View {
                     }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Bookmarks")
         .task { await load() }
     }

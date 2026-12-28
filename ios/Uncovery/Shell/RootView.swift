@@ -10,7 +10,7 @@ struct RootView: View {
             case .loading:
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(palette.ground)
+                    .background { AppBackground() }
             case .signedOut:
                 LoginView()
             case .signedIn:
@@ -30,7 +30,7 @@ struct SignedInView: View {
     var body: some View {
         Group {
             switch needsOnboarding {
-            case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.ground)
+            case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background { AppBackground() }
             case true?: OnboardingView { withAnimation { needsOnboarding = false } }
             case false?: MainTabView()
             }
@@ -108,7 +108,7 @@ struct ComingSoonView: View {
             ContentUnavailableView(title, systemImage: icon, description: Text(detail))
                 .foregroundStyle(palette.ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.ground)
+                .background { AppBackground() }
                 .navigationTitle(title)
         }
     }

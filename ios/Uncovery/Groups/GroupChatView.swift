@@ -332,7 +332,7 @@ struct GroupChatView: View {
                 chat
             }
         }
-        .background(palette.ground)
+        .background { AppBackground(forText: true) }
         .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -642,8 +642,7 @@ struct EditMessageSheet: View {
                             }
                 .listRowBackground(palette.card)
             }
-            .scrollContentBackground(.hidden)
-            .background(palette.ground)
+            .formScreen()
             .navigationTitle("Edit message")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -700,8 +699,7 @@ struct ReportSheet: View {
                                             }
                         .listRowBackground(palette.card)
                     }
-                    .scrollContentBackground(.hidden)
-                    .background(palette.ground)
+                    .formScreen()
                 }
             }
             .navigationTitle("Report message")

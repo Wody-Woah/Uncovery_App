@@ -26,8 +26,7 @@ struct BlockedPeopleView: View {
                     }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Blocked people")
         .task { await load() }
     }
@@ -82,8 +81,7 @@ struct DeleteAccountView: View {
                     }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Delete account")
     }
 

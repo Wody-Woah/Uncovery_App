@@ -66,7 +66,7 @@ struct OnboardingView: View {
         .padding(.horizontal, 24)
         .padding(.top, 12)
         .padding(.bottom, 8)
-        .background(palette.ground)
+        .background { AppBackground(forText: true) }
         .animation(.easeInOut(duration: 0.2), value: step)
         .task {
             name = session.profile?.displayName ?? ""
@@ -146,6 +146,10 @@ struct OnboardingView: View {
                         }
                     }
                 }
+                Eyebrow(text: "Background", color: palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 8)
+                BackdropChoice()
             }
         case 5:
             VStack(spacing: 10) {

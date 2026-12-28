@@ -73,7 +73,7 @@ struct TipJarView: View {
             }
             .padding(20)
         }
-        .background(palette.ground)
+        .background { AppBackground(forText: true) }
         .navigationTitle("Leave a tip")
         .navigationBarTitleDisplayMode(.inline)
         .onInAppPurchaseCompletion { _, result in

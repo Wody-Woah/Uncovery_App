@@ -12,6 +12,7 @@ final class PartnerTests: XCTestCase {
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["-skipOnboarding"]
+        if let mode = ProcessInfo.processInfo.environment["THEME"] { app.launchArguments += ["-uncovery_backdrop", "sunrise", "-uncovery_theme_mode", mode] }
         app.launch()
         sleep(4)
     }
@@ -145,5 +146,117 @@ extension PartnerTests {
         if !app.tabBars.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap(); sleep(2) }
         sleep(2)
         for b in app.buttons.allElementsBoundByIndex.prefix(14) { print("PARTNER btn '\(b.label)' \(b.frame) hittable=\(b.isHittable)") }
+    }
+}
+
+extension PartnerTests {
+    /// Screens under the current backdrop: Today, Groups, Journal, More → Appearance.
+    func testH_BackdropTour() {
+        sleep(4); snap("h1-today")
+        app.tabBars.buttons["Groups"].tap(); sleep(3); snap("h2-groups")
+        app.tabBars.buttons["Journal"].tap(); sleep(3); snap("h3-journal")
+        app.tabBars.buttons["More"].tap(); sleep(2)
+        let bg = app.buttons["Sunrise road background"].firstMatch
+        for _ in 0..<4 where !bg.isHittable { app.swipeUp(); sleep(1) }
+        snap("h4-appearance")
+    }
+}
+
+extension PartnerTests {
+    /// Test account: More → Report a bug → send.
+    func testI_SendBugReport() {
+        app.tabBars.buttons["More"].tap(); sleep(2)
+        let link = app.buttons["Report a bug"].firstMatch
+        for _ in 0..<5 where !link.isHittable { app.swipeUp(); sleep(1) }
+        link.tap(); sleep(2)
+        app.textViews.firstMatch.tap()
+        app.textViews.firstMatch.typeText("TEST from Claude: checking that bug reports reach the admin inbox. Please ignore.")
+        snap("i1-filled")
+        app.buttons["Send report"].tap(); sleep(3)
+        snap("i2-sent")
+        print("BUG sent: \(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "been sent")).firstMatch.exists)")
+    }
+
+    /// Admin: More shows the badge; Admin → Bug reports lists it; swipe to resolve.
+    func testJ_AdminSeesBug() {
+        app.tabBars.buttons["More"].tap(); sleep(3)
+        snap("j1-more-badge")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Admin")).firstMatch.tap(); sleep(2)
+        snap("j2-admin")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bug reports")).firstMatch.tap(); sleep(3)
+        snap("j3-inbox")
+        let row = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "TEST from Claude")).firstMatch
+        print("BUG listed: \(row.waitForExistence(timeout: 5))")
+        if row.exists { row.swipeLeft(); sleep(1); app.buttons["Resolve"].firstMatch.tap(); sleep(2) }
+        snap("j4-resolved")
+        print("BUG still open after resolve: \(row.exists)")
+    }
+}
+
+extension PartnerTests {
+    /// Text-heavy screens under the current backdrop (nothing is sent).
+    func testK_TextScreens() {
+        app.tabBars.buttons["More"].tap(); sleep(2)
+        let link = app.buttons["Report a bug"].firstMatch
+        for _ in 0..<5 where !link.isHittable { app.swipeUp(); sleep(1) }
+        snap("k1-more-bottom")
+        link.tap(); sleep(2)
+        app.swipeDown(); sleep(1)
+        snap("k2-report")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        app.swipeDown(); app.swipeDown(); sleep(1)
+        app.buttons["Accountability partners"].firstMatch.tap(); sleep(3)
+        snap("k3-partners")
+    }
+}
+
+extension PartnerTests {
+    /// Support screen under the current backdrop (nothing is sent).
+    func testL_SupportScreen() {
+        let link = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "hard moment")).firstMatch
+        for _ in 0..<4 where !link.isHittable { app.swipeUp(); sleep(1) }
+        link.tap(); sleep(3)
+        snap("l1-support")
+    }
+}
+
+extension PartnerTests {
+    /// Every main screen under the current backdrop, for a visual review. Sends and saves nothing.
+    func testM_FullTour() {
+        func back() { let b = app.navigationBars.buttons.firstMatch; if b.exists && b.isHittable { b.tap(); sleep(1) } }
+        func tapTab(_ n: String) {
+            let b = app.tabBars.buttons[n]
+            for _ in 0..<4 where !b.exists { app.swipeDown(); sleep(1) }
+            if b.exists { b.tap(); sleep(3) } else { print("TOUR MISSING TAB: \(n)") }
+        }
+        func open(_ contains: String) -> Bool {
+            let e = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", contains)).firstMatch
+            for _ in 0..<5 where !(e.exists && e.isHittable) { app.swipeUp(); sleep(1) }
+            guard e.exists && e.isHittable else { print("TOUR MISSING: \(contains)"); return false }
+            e.tap(); sleep(3); return true
+        }
+        sleep(4); snap("m01-today")
+        app.swipeUp(); sleep(1); snap("m02-today-lower")
+        app.swipeUp(); sleep(1); snap("m03-today-bottom")
+        tapTab("Today")
+        if open("Read today") { snap("m04-reader"); back() }
+        tapTab("Today"); app.swipeDown(); sleep(1)
+        if open("Close the day") { snap("m05-checkin"); let x = app.buttons["Close"].firstMatch; if x.exists { x.tap() } else { back() }; sleep(1) }
+        tapTab("Today")
+        if open("hard moment") { snap("m06-support"); let x = app.buttons["Close"].firstMatch; if x.exists { x.tap() } else { back() }; sleep(1) }
+        tapTab("Journey"); snap("m07-journey")
+        app.swipeUp(); sleep(1); snap("m08-journey-mid")
+        app.swipeUp(); app.swipeUp(); sleep(1); snap("m09-journey-badges")
+        tapTab("Groups"); snap("m10-groups")
+        if open("Claude Test Group") { sleep(2); snap("m11-chat"); back() }
+        tapTab("Journal"); snap("m12-journal")
+        tapTab("More"); app.swipeDown(); sleep(1); snap("m13-more-top")
+        app.swipeUp(); sleep(1); snap("m14-more-mid")
+        app.swipeUp(); app.swipeUp(); sleep(1); snap("m15-more-bottom")
+        if open("Report a bug") { app.swipeDown(); sleep(1); snap("m16-report"); back() }
+        app.swipeDown(); app.swipeDown(); sleep(1)
+        if open("Accountability partners") { snap("m17-partners"); back() }
+        if open("Support the developer") { snap("m18-tips"); back() }
+        if open("Blocked people") { snap("m19-blocked"); back() }
     }
 }

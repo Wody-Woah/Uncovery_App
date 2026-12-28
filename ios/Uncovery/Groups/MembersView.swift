@@ -77,8 +77,7 @@ struct MembersView: View {
                     }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle(model.group?.name ?? "Members")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

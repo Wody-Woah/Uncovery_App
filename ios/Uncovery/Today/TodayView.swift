@@ -125,7 +125,8 @@ struct TodayView: View {
                 Text(Dates.longDate().uppercased())
                     .font(.system(size: 12, weight: .semibold))
                     .tracking(1.4)
-                    .foregroundStyle(palette.isDark ? palette.muted : palette.sunrise)
+                    .foregroundStyle(palette.isDark ? palette.muted : (palette.photo ? palette.ink : palette.sunrise))
+                    .readableOnPhoto()
                 Spacer()
                 NavigationLink { ProfileEditView() } label: {
                     Avatar(url: session.profile?.avatarUrl, name: name.isEmpty ? session.user?.email : session.profile?.displayName, size: 38)

@@ -100,8 +100,7 @@ struct ProfileEditView: View {
                     }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Edit profile")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
@@ -281,8 +280,7 @@ struct PartnersView: View {
                     }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Accountability partners")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
@@ -457,8 +455,7 @@ struct VoicePickerView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Reading voice")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { narrator.stopPreview(); systemPreview.stop() }

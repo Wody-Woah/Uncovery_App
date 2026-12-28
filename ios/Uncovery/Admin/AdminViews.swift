@@ -8,6 +8,7 @@ import Supabase
 struct AdminView: View {
     @Environment(\.palette) private var palette
     @State private var pending = 0
+    @State private var bugs = 0
 
     var body: some View {
         List {
@@ -27,6 +28,16 @@ struct AdminView: View {
                             }
                         }
                     }
+                    NavigationLink { BugReportsAdminView() } label: {
+                        HStack {
+                            Label("Bug reports", systemImage: "ladybug")
+                            Spacer()
+                            if bugs > 0 {
+                                Text("\(bugs)").font(.caption.weight(.bold)).foregroundStyle(.white)
+                                    .padding(.horizontal, 8).padding(.vertical, 2).background(palette.sunrise, in: .capsule)
+                            }
+                        }
+                    }
                     NavigationLink { UsersAdminView() } label: { Label("Users", systemImage: "person.3") }
                 }
                 Section("Insights") {
@@ -35,12 +46,12 @@ struct AdminView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Admin")
         .task {
             pending = (try? await supabase.from("group_reports").select("id", head: true, count: .exact)
                 .eq("status", value: "pending").execute().count) ?? 0
+            bugs = await BugReportsAdminView.openCount()
         }
     }
 }
@@ -122,8 +133,7 @@ struct DevotionsAdminView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Devotions")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: month) { await load() }
@@ -202,8 +212,7 @@ struct DevotionEditView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .scrollDismissesKeyboard(.interactively)
         .toolbar(.hidden, for: .tabBar)
         .navigationTitle(id == nil ? "New devotion" : "Edit devotion")
@@ -312,8 +321,7 @@ struct UpdatesAdminView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Author updates")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -375,8 +383,7 @@ struct UpdateEditView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .toolbar(.hidden, for: .tabBar)
         .navigationTitle(existing == nil ? "New update" : "Edit update")
         .navigationBarTitleDisplayMode(.inline)
@@ -469,8 +476,7 @@ struct ReportsAdminView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Reports")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: status) { await load() }
@@ -602,6 +608,114 @@ struct ReportsAdminView: View {
 
 // MARK: - Users
 
+// MARK: - Bug reports
+
+nonisolated struct AdminBugReport: Decodable, Sendable, Identifiable {
+    let id: String
+    let user_id: String?
+    let body: String
+    let app_version: String?
+    let device: String?
+    let platform: String
+    let status: String
+    let created_at: String
+}
+
+struct BugReportsAdminView: View {
+    @Environment(\.palette) private var palette
+    @State private var status = "open"
+    @State private var rows: [AdminBugReport] = []
+    @State private var names: [String: String] = [:]
+    @State private var loading = true
+    @State private var failed = false
+
+    static func openCount() async -> Int {
+        (try? await supabase.from("bug_reports").select("id", head: true, count: .exact)
+            .eq("status", value: "open").execute().count) ?? 0
+    }
+
+    var body: some View {
+        List {
+            Group {
+                Section {
+                    Picker("Status", selection: $status) {
+                        Text("Open").tag("open")
+                        Text("Resolved").tag("resolved")
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+                if rows.isEmpty && !loading {
+                    Text(status == "open" ? "No open bug reports." : "No resolved bug reports yet.")
+                        .foregroundStyle(palette.muted)
+                }
+                ForEach(rows) { r in
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(r.user_id.flatMap { names[$0] } ?? (r.user_id == nil ? "Deleted account" : "Unknown"))
+                                    .font(.caption.weight(.semibold)).foregroundStyle(palette.muted)
+                                Spacer()
+                                Text(ISODate.short(r.created_at)).font(.caption).foregroundStyle(palette.muted)
+                            }
+                            Text(r.body).font(.body).foregroundStyle(palette.ink).textSelection(.enabled)
+                            Text([r.platform == "ios" ? "iPhone app" : "Website", r.app_version.map { "v\($0)" }, r.device]
+                                .compactMap { $0 }.joined(separator: " \u{00B7} "))
+                                .font(.caption2).foregroundStyle(palette.muted)
+                        }
+                        .padding(.vertical, 4)
+                        .swipeActions {
+                            if r.status == "open" {
+                                Button("Resolve") { Task { await setStatus(r, "resolved") } }.tint(.green)
+                            } else {
+                                Button("Reopen") { Task { await setStatus(r, "open") } }.tint(palette.steel)
+                            }
+                        }
+                    }
+                }
+            }
+            .listRowBackground(palette.card)
+        }
+        .formScreen()
+        .navigationTitle("Bug reports")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: status) { await load() }
+        .refreshable { await load() }
+        .alert("That didn\u{2019}t save", isPresented: $failed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection and try again.")
+        }
+    }
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        rows = (try? await supabase.from("bug_reports")
+            .select("id, user_id, body, app_version, device, platform, status, created_at")
+            .eq("status", value: status).order("created_at", ascending: false).limit(200).execute().value) ?? []
+        let uids = Array(Set(rows.compactMap(\.user_id)))
+        guard !uids.isEmpty else { return }
+        let p: [DisplayNameRow] = (try? await supabase.from("profiles").select("id, display_name")
+            .in("id", values: uids).execute().value) ?? []
+        names = Dictionary(p.compactMap { r in r.display_name.flatMap { $0.isEmpty ? nil : (r.id, $0) } }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func setStatus(_ r: AdminBugReport, _ next: String) async {
+        let before = rows
+        withAnimation { rows.removeAll { $0.id == r.id } }
+        struct Change: Encodable { let status: String; let resolved_at: String? }
+        let change = Change(status: next, resolved_at: next == "resolved" ? ISO8601DateFormatter().string(from: .now) : nil)
+        do {
+            try await supabase.from("bug_reports").update(change).eq("id", value: r.id).execute()
+        } catch {
+            rows = before
+            failed = true
+        }
+    }
+}
+
 nonisolated struct AdminUser: Decodable, Sendable, Identifiable {
     let id: String
     let email: String?
@@ -689,8 +803,7 @@ struct UsersAdminView: View {
             }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .searchable(text: $query, prompt: "Name or email")
         .navigationTitle("Users")
         .navigationBarTitleDisplayMode(.inline)
@@ -775,7 +888,7 @@ struct AnalyticsAdminView: View {
             }
             .padding(18)
         }
-        .background(palette.ground)
+        .background { AppBackground() }
         .navigationTitle("Analytics")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: days) { await load() }

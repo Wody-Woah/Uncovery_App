@@ -31,7 +31,7 @@ struct CheckInView: View {
                 Group {
                     if saved { doneView } else { form }
                 }
-                .background(palette.ground)
+                .background { AppBackground(forText: true) }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -313,8 +313,7 @@ struct CheckInHistoryView: View {
                     }
             .listRowBackground(palette.card)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.ground)
+        .formScreen()
         .navigationTitle("Check-ins")
         .task {
             guard let uid = session.user?.id.uuidString.lowercased() else { return }

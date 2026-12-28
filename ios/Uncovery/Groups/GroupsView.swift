@@ -41,13 +41,14 @@ struct GroupsView: View {
                         Text("Groups are for encouragement, not crisis care. If you or someone in your group is in danger, call or text 988.")
                             .font(.caption)
                             .foregroundStyle(palette.muted)
+                            .readableOnPhoto()
                             .padding(.top, 8)
                     }
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 24)
             }
-            .background(palette.ground)
+            .background { AppBackground() }
             .navigationTitle("Groups")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -352,7 +353,7 @@ struct CommunityRulesSheet: View {
                     .foregroundStyle(palette.ink)
                     .padding(20)
             }
-            .background(palette.ground)
+            .background { AppBackground() }
             .navigationTitle("Community guidelines")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -397,8 +398,7 @@ struct CreateGroupView: View {
                             }
                 .listRowBackground(palette.card)
             }
-            .scrollContentBackground(.hidden)
-            .background(palette.ground)
+            .formScreen()
             .navigationTitle("New group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -460,8 +460,7 @@ struct JoinGroupView: View {
                             }
                 .listRowBackground(palette.card)
             }
-            .scrollContentBackground(.hidden)
-            .background(palette.ground)
+            .formScreen()
             .navigationTitle("Join a group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -30,7 +30,7 @@ struct SupportView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(palette.ground)
+            .background { AppBackground(forText: true) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { if mode == .menu { dismiss() } else { mode = .menu } } label: {

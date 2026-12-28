@@ -38,7 +38,7 @@ struct JourneyView: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 24)
             }
-            .background(palette.ground)
+            .background { AppBackground() }
             .navigationTitle("Your journey")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -276,23 +276,27 @@ struct JourneyView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 12) {
                 ForEach(badges, id: \.0) { label, icon, earned in
                     VStack(spacing: 6) {
-                        Image(systemName: icon).font(.system(size: 20))
-                            .foregroundStyle(earned ? (palette.isDark ? palette.gold : Color(hex: 0x9A7420)) : palette.muted.opacity(0.6))
+                        // Not earned yet: the outline icon at full strength on a quiet disc (a goal, not a ghost).
+                        Image(systemName: earned ? icon : icon.replacingOccurrences(of: ".fill", with: ""))
+                            .font(.system(size: 20, weight: earned ? .regular : .medium))
+                            .foregroundStyle(earned ? (palette.isDark ? palette.gold : Color(hex: 0x8A6618)) : palette.muted)
                             .frame(width: 52, height: 52)
-                            .background(earned ? palette.gold.opacity(0.2) : palette.card, in: .circle)
+                            .background(earned ? palette.gold.opacity(palette.isDark ? 0.22 : 0.26) : (palette.isDark ? Color.white.opacity(0.06) : Palette.light.ground), in: .circle)
                             .overlay {
-                                if earned { Circle().stroke(Color(hex: 0xC9A046).opacity(0.7)) }
-                                else { Circle().strokeBorder(palette.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [3])) }
+                                if earned { Circle().stroke(Color(hex: 0xC9A046), lineWidth: 1.5) }
+                                else { Circle().strokeBorder(palette.muted.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [3, 3])) }
                             }
-                        Text(label).font(.system(size: 10)).multilineTextAlignment(.center)
-                            .foregroundStyle(earned ? palette.ink.opacity(0.8) : palette.muted)
+                        Text(label).font(.system(size: 11, weight: earned ? .semibold : .medium)).multilineTextAlignment(.center)
+                            .foregroundStyle(earned ? palette.ink : palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(label), \(earned ? "earned" : "not yet earned")")
                 }
             }
         }
-        .padding(.top, 4)
+        .padding(16)
+        .cardSurface()
     }
 
     // MARK: - Data
@@ -375,7 +379,7 @@ struct BrowseView: View {
             }
             .padding(18)
         }
-        .background(palette.ground)
+        .background { AppBackground() }
         .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
     }
