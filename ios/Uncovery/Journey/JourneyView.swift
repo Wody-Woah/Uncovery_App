@@ -9,6 +9,7 @@ struct JourneyView: View {
     @State private var path = NavigationPath()
     @State private var ready = false
     @State private var reads: [String] = []
+    @State private var readDevotions: Set<String> = []
     @State private var bookDays = 0
     @State private var totalDevotions = 365
     @State private var noteCount = 0
@@ -46,7 +47,7 @@ struct JourneyView: View {
                 }
             }
             .navigationDestination(for: ReaderRoute.self) { r in ReaderView(route: r) }
-            .navigationDestination(for: BrowseRoute.self) { _ in BrowseView(reads: Set(reads)) }
+            .navigationDestination(for: BrowseRoute.self) { _ in BrowseView(reads: readDevotions) }
             .refreshable { await load() }
             .task { await load() }
         }
@@ -304,8 +305,7 @@ struct JourneyView: View {
 
     private func load() async {
         guard let uid = session.user?.id.uuidString.lowercased() else { return }
-        struct BookRow: Decodable { let read_on: String; let month: Int; let day: Int }
-        async let readsRes: [BookRow]? = try? supabase.from("devotion_reads").select("read_on, month, day").eq("user_id", value: uid)
+        async let readsRes: [ReadRow]? = try? supabase.from("devotion_reads").select("read_on, month, day").eq("user_id", value: uid)
             .order("read_on", ascending: false).limit(2000).execute().value
         async let devCount = try? supabase.from("devotions").select("id", head: true, count: .exact).eq("published", value: true).execute().count
         async let notes = try? supabase.from("devotion_notes").select("id", head: true, count: .exact).eq("user_id", value: uid).execute().count
@@ -317,8 +317,9 @@ struct JourneyView: View {
         async let refreshed: Void = session.loadProfile()
 
         let rows = await readsRes ?? []
-        reads = rows.map(\.read_on)
-        bookDays = Set(rows.map { "\($0.month)-\($0.day)" }).count
+        reads = rows.streakDates
+        readDevotions = rows.devotionsRead(year: Dates.bookToday().year)
+        bookDays = Set(rows.map { "\($0.month ?? 0)-\($0.day ?? 0)" }).count
         totalDevotions = (await devCount ?? nil) ?? 365
         noteCount = (await notes ?? nil) ?? 0
         groupCount = (await groups ?? nil) ?? 0

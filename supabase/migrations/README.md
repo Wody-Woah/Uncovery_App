@@ -15,6 +15,7 @@ a file is safe.
 | 6 | `0006_bug_reports.sql` | `bug_reports`: "Report a bug" from the app; users file and see their own, admins read and resolve all. 10 per person per day. |
 | 7 | `0007_security_hardening.sql` | Join groups only as member (no banned rejoin, creator-only admin), names without emails, `public_profiles` view, partner limits (3, shared group), alert and report rate limits, no client "system" messages, filtered edits, text limits, phone format, avatar delete policy, definer functions hardened. |
 | 8 | `0008_private_profiles.sql` | Profiles readable only by their owner. **Run after** the website and app read other people from `public_profiles`. |
+| 9 | `0009_read_today_distinct.sql` | Group "read today" counts each person once, and only for today's own devotion (not other days read from the calendar). Safe to run any time. |
 
 After running them:
 

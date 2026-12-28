@@ -51,7 +51,29 @@ nonisolated struct Profile: Decodable, Sendable {
     var firstName: String { (displayName ?? "").split(separator: " ").first.map(String.init) ?? "" }
 }
 
-nonisolated struct ReadRow: Decodable, Sendable { let read_on: String }
+nonisolated struct ReadRow: Decodable, Sendable {
+    let read_on: String
+    var month: Int?
+    var day: Int?
+    /// That date's own devotion, read on that date. Only these count toward the streak:
+    /// reading another day adds to the book total but never fills or protects a streak day.
+    var onTime: Bool {
+        guard let month, let day else { return true }
+        let (_, m, d) = Dates.parts(read_on)
+        return m == month && d == day
+    }
+}
+
+nonisolated extension Array where Element == ReadRow {
+    /// Dates that count toward the streak.
+    var streakDates: [String] { filter(\.onTime).map(\.read_on) }
+    /// Devotions read this year as their own dates (YYYY-MM-DD), for the calendar.
+    func devotionsRead(year: Int) -> Set<String> {
+        Set(filter { $0.read_on.hasPrefix("\(year)-") }.compactMap { r in
+            r.month.flatMap { m in r.day.map { Dates.ymd(year, m, $0) } }
+        })
+    }
+}
 nonisolated struct ThemeTitleRow: Decodable, Sendable { let theme_title: String? }
 nonisolated struct HighlightRow: Decodable, Sendable { let id: String; let selected_text: String? }
 nonisolated struct ExistsRow: Decodable, Sendable { let month: Int }

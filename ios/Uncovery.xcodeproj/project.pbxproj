@@ -27,6 +27,7 @@
 		4A86A5FB0005A89C1AD41A1E /* ProfileViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 964E643A80D70F0092C7374D /* ProfileViews.swift */; };
 		4ABBA5D788C3F4E21C81E4A4 /* SpokenText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24A1E21330D3A4080847D054 /* SpokenText.swift */; };
 		4DD34281B10FF25907B9D1A6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 53D2B6473640F17272A34673 /* Assets.xcassets */; };
+		501032F4B5F82A4B00E99750 /* StreakMilestoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26762967DC6320E64179C22C /* StreakMilestoneView.swift */; };
 		5C7BF48AEC4B47201DFB990B /* Narrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1BFB207A7424ED9B06D50C /* Narrator.swift */; };
 		5DE22A3D22532F9FD561AC9F /* UncoveryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37A06F7570EE725CAB8D3E9 /* UncoveryApp.swift */; };
 		60BAA84924A84028ED9A1992 /* am_michael.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 0241593D3E8FEF59A2E1FAF1 /* am_michael.m4a */; };
@@ -82,6 +83,7 @@
 		1D948E80A333835CC3AA8C30 /* MembersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembersView.swift; sourceTree = "<group>"; };
 		242E1A64D6201609CAB777B6 /* ReflectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectView.swift; sourceTree = "<group>"; };
 		24A1E21330D3A4080847D054 /* SpokenText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenText.swift; sourceTree = "<group>"; };
+		26762967DC6320E64179C22C /* StreakMilestoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakMilestoneView.swift; sourceTree = "<group>"; };
 		2679B45EF459D03653408FD3 /* Pronunciations.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Pronunciations.json; sourceTree = "<group>"; };
 		2714617CF084CA5D42E3D53C /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		2C017F3A8864C16A7FE8A04A /* MilestoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MilestoneView.swift; sourceTree = "<group>"; };
@@ -158,6 +160,7 @@
 			isa = PBXGroup;
 			children = (
 				2C017F3A8864C16A7FE8A04A /* MilestoneView.swift */,
+				26762967DC6320E64179C22C /* StreakMilestoneView.swift */,
 			);
 			path = Milestone;
 			sourceTree = "<group>";
@@ -555,6 +558,7 @@
 				F9C315DF9944C3F8935D85E5 /* RootView.swift in Sources */,
 				3FCEEEDBF9D6E42F73EE80CD /* Safety.swift in Sources */,
 				4ABBA5D788C3F4E21C81E4A4 /* SpokenText.swift in Sources */,
+				501032F4B5F82A4B00E99750 /* StreakMilestoneView.swift in Sources */,
 				ED5D861775CED8F77DE1D39E /* SupportView.swift in Sources */,
 				C67D8890F5ABC46ED1BF62AB /* Theme.swift in Sources */,
 				39AB52ACE41CC3CF2CAA76E7 /* TipJarView.swift in Sources */,
@@ -583,7 +587,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;
@@ -670,7 +674,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;

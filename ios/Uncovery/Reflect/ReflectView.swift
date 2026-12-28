@@ -84,11 +84,11 @@ struct ReflectView: View {
         guard let uid = session.user?.id.uuidString.lowercased() else { return }
         async let q: QuestionRow? = try? supabase.from("devotions").select("title, reflection_question")
             .eq("month", value: route.month).eq("day", value: route.day).limit(1).single().execute().value
-        async let reads: [ReadRow]? = try? supabase.from("devotion_reads").select("read_on").eq("user_id", value: uid)
+        async let reads: [ReadRow]? = try? supabase.from("devotion_reads").select("read_on, month, day").eq("user_id", value: uid)
             .order("read_on", ascending: false).limit(800).execute().value
         async let mem: [GroupIdRow]? = try? supabase.from("group_members").select("group_id").eq("user_id", value: uid).execute().value
         if let rq = (await q)?.reflection_question { question = rq }
-        streak = Streaks.current(reads: (await reads ?? []).map(\.read_on), graceDays: session.profile?.graceDaysUsed ?? [], today: Dates.localDateString())
+        streak = Streaks.current(reads: (await reads ?? []).streakDates, graceDays: session.profile?.graceDaysUsed ?? [], today: Dates.localDateString())
         let ids = (await mem ?? []).map(\.group_id)
         if !ids.isEmpty {
             groups = (try? await supabase.from("groups").select("id, name, description, is_public").in("id", values: ids).execute().value) ?? []

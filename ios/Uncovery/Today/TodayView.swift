@@ -39,6 +39,8 @@ struct TodayView: View {
     @State private var devotion: DevotionPreview?
     @State private var themeTitle: String?
     @State private var reads: [String] = []
+    /// Devotions read this year by their own date, so the calendar fills the days actually read.
+    @State private var readDevotions: Set<String> = []
     @State private var activity: GroupActivity?
     @State private var update: AuthorUpdate?
     @State private var updateIsNew = false
@@ -46,6 +48,10 @@ struct TodayView: View {
     @State private var showCheckIn = false
     @State private var checkedInToday = true
     @State private var milestone: CleanTime.Milestone?
+    @State private var streakMilestone: StreakMilestone?
+    @State private var streakStart: String?
+    /// A clean-time milestone waiting for the streak celebration to close.
+    @State private var pendingClean: CleanTime.Milestone?
     @State private var inbox = PartnerInbox()
     @Environment(\.openURL) private var openURL
     /// One-time introduction to listening for people who onboarded before voices existed.
@@ -101,6 +107,10 @@ struct TodayView: View {
             .fullScreenCover(item: Binding(get: { milestone.map { MilestoneItem(m: $0) } }, set: { if $0 == nil { milestone = nil } })) { item in
                 MilestoneView(days: item.m.days, label: item.m.label)
             }
+            .fullScreenCover(item: $streakMilestone) { m in
+                StreakMilestoneView(milestone: m) { closeStreakMilestone(m) }
+                    .presentationBackground(.clear)
+            }
             .navigationDestination(for: ChatRoute.self) { route in
                 GroupChatView(groupId: route.groupId, onLeave: { path = NavigationPath(); Task { await load() } })
             }
@@ -110,7 +120,7 @@ struct TodayView: View {
             .navigationDestination(for: ReaderRoute.self) { route in
                 ReaderView(route: route, onRead: { Task { await load() } })
             }
-            .navigationDestination(for: BrowseRoute.self) { _ in BrowseView(reads: Set(reads)) }
+            .navigationDestination(for: BrowseRoute.self) { _ in BrowseView(reads: readDevotions) }
             .toolbar(.hidden, for: .navigationBar)
         }
     }
@@ -519,6 +529,20 @@ struct TodayView: View {
         .cardSurface(radius: 16)
     }
 
+    private func closeStreakMilestone(_ m: StreakMilestone) {
+        if let start = streakStart, let uid = session.user?.id.uuidString.lowercased() {
+            StreakMilestone.markShown(m, start: start, uid: uid)
+        }
+        streakMilestone = nil
+        if let next = pendingClean {
+            pendingClean = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                milestone = next
+            }
+        }
+    }
+
     /// Opens the book as a calendar so any day's devotion can be read, not only today's.
     private var otherDayRow: some View {
         NavigationLink(value: BrowseRoute()) {
@@ -657,7 +681,7 @@ struct TodayView: View {
             .select("theme_title").eq("month", value: m)
             .limit(1).single().execute().value
         async let readRows: [ReadRow]? = try? supabase.from("devotion_reads")
-            .select("read_on").eq("user_id", value: userId)
+            .select("read_on, month, day").eq("user_id", value: userId)
             .order("read_on", ascending: false).limit(800)
             .execute().value
         async let box = PartnerInbox.load(userId.uuidString.lowercased())
@@ -666,7 +690,9 @@ struct TodayView: View {
 
         devotion = await dev
         themeTitle = await theme?.theme_title
-        let allReads = (await readRows ?? []).map(\.read_on)
+        let rows = await readRows ?? []
+        let allReads = rows.streakDates
+        readDevotions = rows.devotionsRead(year: et.year)
         reads = Self.showcaseHideRead ? allReads.filter { $0 != today } : allReads
         // Partner cards sit at the top: have them before the first layout, so nothing jumps.
         inbox = await box
@@ -685,10 +711,25 @@ struct TodayView: View {
             checkedInToday = c > 0
         }
 
-        // A clean-time milestone reached today, shown once.
+        // A reading-streak milestone this run hasn't celebrated (a new run celebrates again).
+        let current = streak
+        if current > 0 {
+            let covered = Set(reads + (session.profile?.graceDaysUsed ?? []))
+            let last = covered.contains(today) ? today : Dates.addDays(today, -1)
+            streakStart = Dates.addDays(last, -(current - 1))
+        } else {
+            streakStart = nil
+        }
+        if streakMilestone == nil, let m = StreakMilestone.due(streak: current, start: streakStart, uid: uid) {
+            streakMilestone = m
+        }
+
+        // A clean-time milestone reached today, shown once (after any streak celebration).
         if let clean = session.profile?.cleanDate, let m = CleanTime.today(clean, today: today) {
             let shown = await UserFlags.get(uid)?.shown_clean_milestones ?? []
-            if !shown.contains(m.days) { milestone = m }
+            if !shown.contains(m.days) {
+                if streakMilestone != nil { pendingClean = m } else { milestone = m }
+            }
         }
 
         async let a: GroupActivity? = loadActivity(uid: userId.uuidString.lowercased())
@@ -709,7 +750,9 @@ struct TodayView: View {
         async let mem: [MemberRow]? = try? supabase.from("group_members").select("user_id, role").eq("group_id", value: gid).execute().value
         async let rd: [GroupMemberPair]? = try? supabase.rpc("get_groups_read_today", params: ["group_ids": [gid]]).execute().value
         guard let group = await g else { return nil }
-        let readIds = (await rd ?? []).map(\.user_id)
+        // One per person: the function returns a row per devotion read today.
+        var seen = Set<String>()
+        let readIds = (await rd ?? []).map(\.user_id).filter { seen.insert($0).inserted }
         let nameIds = Array(Set(readIds + [last?.userId].compactMap { $0 }))
         let profiles: [MiniProfile] = nameIds.isEmpty ? [] :
             ((try? await supabase.from("public_profiles").select("id, display_name, avatar_url").in("id", values: nameIds).execute().value) ?? [])

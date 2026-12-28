@@ -273,7 +273,10 @@ struct GroupsView: View {
         let members: [GroupMemberPair] = (try? await supabase.from("group_members").select("group_id, user_id").in("group_id", values: ids).execute().value) ?? []
         memberCounts = Dictionary(members.map { ($0.group_id, 1) }, uniquingKeysWith: +)
         // RPC arrives with migration 0001; the row stays at "Nobody has read yet" until then.
-        let rows: [GroupMemberPair] = (try? await supabase.rpc("get_groups_read_today", params: ["group_ids": ids]).execute().value) ?? []
+        let raw: [GroupMemberPair] = (try? await supabase.rpc("get_groups_read_today", params: ["group_ids": ids]).execute().value) ?? []
+        // One per person per group: the function returns a row per devotion read today.
+        var seen = Set<String>()
+        let rows = raw.filter { seen.insert("\($0.group_id)|\($0.user_id)").inserted }
         let uids = Array(Set(rows.map(\.user_id)))
         let profiles: [MiniProfile] = uids.isEmpty ? [] :
             ((try? await supabase.from("public_profiles").select("id, display_name, avatar_url").in("id", values: uids).execute().value) ?? [])
