@@ -58,84 +58,109 @@ nonisolated struct StreakMilestone: Identifiable, Sendable {
         return s.days
     }
 
-    /// The milestone this streak has just reached and hasn't celebrated yet.
+    /// The highest milestone this streak run has reached and not yet celebrated. Not an exact
+    /// match: a grace day can carry the count past a milestone (6 → 8), and the app may not be
+    /// opened on the day itself; either way the celebration still comes.
     static func due(streak: Int, start: String?, uid: String) -> StreakMilestone? {
-        guard let start, let m = all.first(where: { $0.days == streak }) else { return nil }
+        guard let start, let m = all.last(where: { $0.days <= streak }) else { return nil }
         return shown(uid, start: start).contains(m.days) ? nil : m
     }
 
+    /// Marks this milestone and every smaller one, so passing 7 never queues up day 1 after it.
     static func markShown(_ m: StreakMilestone, start: String, uid: String) {
-        let s = Shown(start: start, days: shown(uid, start: start) + [m.days])
+        let s = Shown(start: start, days: Array(Set(shown(uid, start: start) + all.map(\.days).filter { $0 <= m.days })).sorted())
         if let data = try? JSONEncoder().encode(s) { UserDefaults.standard.set(data, forKey: key(uid)) }
     }
 }
 
-/// The web's streak overlay: navy header band, scripture, a word of encouragement, Keep Going.
+/// A reading-streak celebration, the companion of the clean-time MilestoneView: the same night
+/// sky, gold and serif card, with a flame for the streak. Words are the web's, unchanged.
 struct StreakMilestoneView: View {
     let milestone: StreakMilestone
     let onDismiss: () -> Void
+    @State private var appeared = false
+
+    private var number: String {
+        switch milestone.days {
+        case 180: "6"
+        case 365: "1"
+        default: "\(milestone.days)"
+        }
+    }
+
+    private var unit: String {
+        switch milestone.days {
+        case 1: "day streak"
+        case 180: "month streak"
+        case 365: "year streak"
+        default: "day streak"
+        }
+    }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
-                .accessibilityHidden(true)
-            VStack(spacing: 0) {
-                VStack(spacing: 6) {
-                    Text(milestone.badge.uppercased())
-                        .font(.caption.weight(.semibold)).tracking(1.4)
-                        .foregroundStyle(Color(hex: 0xFEF08A))
-                        .padding(.horizontal, 12).padding(.vertical, 5)
-                        .background(Color(hex: 0xFACC15).opacity(0.2), in: .capsule)
-                        .overlay(Capsule().stroke(Color(hex: 0xFDE047).opacity(0.4)))
-                        .padding(.bottom, 8)
-                    Text(milestone.title)
-                        .font(.serif(26)).foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                    Text(milestone.message)
-                        .font(.subheadline).foregroundStyle(.white.opacity(0.75))
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 24).padding(.top, 32).padding(.bottom, 24)
-                .background(LinearGradient(colors: [Color(hex: 0x1E3A52), Color(hex: 0x2A5280)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing))
-
-                VStack(spacing: 20) {
-                    VStack(spacing: 6) {
-                        Text(milestone.scripture)
-                            .font(.serif(16)).italic()
-                            .foregroundStyle(Color(hex: 0x2B2B2B))
-                        Text(milestone.reference.uppercased())
-                            .font(.caption.weight(.semibold)).tracking(1.4)
-                            .foregroundStyle(Palette.light.steel)
-                    }
-                    .multilineTextAlignment(.center)
-
-                    Text(milestone.congratulations)
-                        .font(.subheadline).foregroundStyle(Color(hex: 0x2B2B2B))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 16).padding(.vertical, 12)
-                        .background(Palette.light.paper, in: .rect(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.light.steel.opacity(0.15)))
-
-                    Button(action: onDismiss) {
-                        Text("Keep Going \u{2192}")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Palette.light.steel, in: .rect(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(24)
-                .background(.white)
+        VStack(spacing: 0) {
+            HStack {
+                Eyebrow(text: "Reading streak", color: Palette.light.gold)
+                Spacer()
+                Button(action: onDismiss) { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                    .foregroundStyle(Color(hex: 0xF2EEE8))
+                    .accessibilityLabel("Close")
             }
-            .clipShape(.rect(cornerRadius: 24))
-            .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
-            .frame(maxWidth: 380)
-            .padding(.horizontal, 16)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
+            Spacer(minLength: 12)
+            card
+                .shadow(color: .black.opacity(0.6), radius: 25, y: 20)
+                .scaleEffect(appeared ? 1 : 0.94)
+                .opacity(appeared ? 1 : 0)
+            Spacer(minLength: 12)
+            Button(action: onDismiss) {
+                Text("Keep going")
+                    .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 50)
+                    .foregroundStyle(Color(hex: 0x1E2A3A))
+                    .background(Palette.light.gold, in: .rect(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
         }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .background(Color(hex: 0x0C1626).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .sensoryFeedback(.success, trigger: appeared)
+        .onAppear { withAnimation(.spring(duration: 0.5, bounce: 0.25)) { appeared = true } }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var card: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "flame.fill").font(.system(size: 26)).foregroundStyle(Palette.light.gold)
+                .frame(width: 64, height: 64)
+                .background(Palette.light.gold.opacity(0.2), in: .circle)
+                .overlay(Circle().stroke(Palette.light.gold.opacity(0.7), lineWidth: 1.5))
+            VStack(spacing: 4) {
+                Text(number).font(.serif(56, .bold)).monospacedDigit()
+                Text(unit.uppercased()).font(.caption.weight(.semibold)).kerning(2.2).foregroundStyle(Palette.light.gold)
+            }
+            VStack(spacing: 4) {
+                Text(milestone.title).font(.serif(24))
+                Text(milestone.message).font(.subheadline).foregroundStyle(.white.opacity(0.7))
+            }
+            Text(milestone.scripture).font(.serif(15)).italic().foregroundStyle(.white.opacity(0.85))
+            Text(milestone.reference.uppercased()).font(.system(size: 11, weight: .semibold)).kerning(1.1).foregroundStyle(.white.opacity(0.6))
+            Divider().overlay(.white.opacity(0.15))
+            Text(milestone.congratulations).font(.subheadline).foregroundStyle(.white.opacity(0.85))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .multilineTextAlignment(.center)
+        .foregroundStyle(Color(hex: 0xF2EEE8))
+        .padding(.horizontal, 24).padding(.top, 26).padding(.bottom, 24)
+        .frame(maxWidth: 340)
+        .background {
+            ZStack(alignment: .topTrailing) {
+                LinearGradient(colors: [Color(hex: 0x2A5280), Color(hex: 0x1E3A52), Color(hex: 0x121F33)], startPoint: .top, endPoint: .bottom)
+                Circle().fill(Palette.light.gold.opacity(0.16)).frame(width: 180).offset(x: 80, y: -80)
+                Circle().fill(Palette.light.gold.opacity(0.22)).frame(width: 112).offset(x: 40, y: -36)
+            }
+        }
+        .clipShape(.rect(cornerRadius: 22))
     }
 }

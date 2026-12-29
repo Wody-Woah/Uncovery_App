@@ -382,11 +382,6 @@ struct GroupChatView: View {
         }
         .sheet(item: $editing) { m in EditMessageSheet(original: m.body) { await model.edit(m, to: $0) } }
         .sheet(item: $reporting) { m in ReportSheet(message: m) { reason, note in await model.report(m, reason: reason, note: note) } }
-        .confirmationDialog("Delete this message?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                if let m = confirmDelete { Task { await model.delete(m) } }
-            }
-        }
         .alert("Block \(model.name(blockTarget))?", isPresented: Binding(get: { blockTarget != nil }, set: { if !$0 { blockTarget = nil } })) {
             Button("Block", role: .destructive) {
                 if let id = blockTarget {
@@ -518,6 +513,13 @@ struct GroupChatView: View {
         .contentShape(.contextMenuPreview, UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: own ? 16 : 4,
                                                                 bottomTrailingRadius: own ? 4 : 16, topTrailingRadius: 16))
         .contextMenu { menu(m, own: own) }
+        // On the bubble, not the screen: iOS 26 shows this as a popover pointing at what it's
+        // attached to, so the confirmation appears over the message being deleted.
+        .confirmationDialog("Delete this message?",
+                            isPresented: Binding(get: { confirmDelete?.id == m.id }, set: { if !$0 { confirmDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await model.delete(m) } }
+        }
     }
 
     @ViewBuilder

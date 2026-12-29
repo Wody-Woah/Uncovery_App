@@ -103,6 +103,10 @@ struct TodayView: View {
                 if !loaded { await load() }
                 #if DEBUG
                 // Lets screenshots reach the reader from the command line: launch with -openReader.
+                // Screenshots of the streak celebration: launch with -showStreakMilestone.
+                if ProcessInfo.processInfo.arguments.contains("-showStreakMilestone") {
+                    streakMilestone = StreakMilestone.all.first { $0.days == 7 }
+                }
                 if ProcessInfo.processInfo.arguments.contains("-openReader"), path.isEmpty {
                     path.append(ReaderRoute(month: et.month, day: et.day, isToday: true))
                 }
@@ -115,7 +119,6 @@ struct TodayView: View {
             }
             .fullScreenCover(item: $streakMilestone) { m in
                 StreakMilestoneView(milestone: m) { closeStreakMilestone(m) }
-                    .presentationBackground(.clear)
             }
             .navigationDestination(for: ChatRoute.self) { route in
                 GroupChatView(groupId: route.groupId, onLeave: { path = NavigationPath(); Task { await load() } })
