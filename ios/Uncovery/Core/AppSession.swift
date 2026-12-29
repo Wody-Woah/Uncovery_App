@@ -30,12 +30,21 @@ final class AppSession {
                     if changed || profile == nil { await loadProfile() }
                 } else if event == .initialSession {
                     // Expired local session: let the SDK refresh it, otherwise show sign-in.
-                    if let fresh = try? await supabase.auth.session {
+                    do {
+                        let fresh = try await supabase.auth.session
                         user = fresh.user
                         state = .signedIn
                         await loadProfile()
-                    } else {
-                        clear()
+                    } catch {
+                        // Offline: keep the saved sign-in so cached devotions still open. The SDK
+                        // refreshes on the next request once online, and signs out if the account
+                        // was really signed out or deleted.
+                        if let session, Self.isOffline(error) {
+                            user = session.user
+                            state = .signedIn
+                        } else {
+                            clear()
+                        }
                     }
                 }
             case .signedOut, .userDeleted:
@@ -114,6 +123,10 @@ final class AppSession {
     func signOut() async {
         try? await supabase.auth.signOut()
         clear()
+    }
+
+    private static func isOffline(_ error: Error) -> Bool {
+        (error as NSError).domain == NSURLErrorDomain
     }
 
     private func clear() {

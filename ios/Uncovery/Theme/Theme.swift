@@ -7,17 +7,20 @@ struct Palette {
     let isDark: Bool
     let ground, paper, card, nav, ink, muted, steel, navy, sunrise, gold, accent, link: Color
     let line, lineStrong, highlight, verseRule, progress, bodyText: Color
-    /// The Sunrise road photo shows behind screens (and cards let a little of it through).
+    /// A backdrop picture shows behind screens (and cards let a little of it through).
     var photo = false
+    /// Which picture: an asset name from `Backdrop.imageName`.
+    var photoName = "AuthHero"
 
-    /// This palette over the photo backdrop: same colors, cards slightly see-through.
-    func overPhoto() -> Palette {
+    /// This palette over a backdrop picture: same colors, cards slightly see-through.
+    func overPhoto(_ name: String = "AuthHero") -> Palette {
         // Secondary text gets more contrast over the photo: measured >= 4.5:1 at the photo's worst spot.
         var p = Palette(isDark: isDark, ground: ground, paper: paper, card: card.opacity(isDark ? 0.9 : 0.95), nav: nav,
                         ink: ink, muted: isDark ? Color(hex: 0xB4C3D4) : Color(hex: 0x4A453F), steel: steel, navy: navy, sunrise: sunrise, gold: gold, accent: accent, link: link,
                         line: line, lineStrong: lineStrong, highlight: highlight, verseRule: verseRule, progress: progress,
                         bodyText: bodyText)
         p.photo = true
+        p.photoName = name
         return p
     }
 
@@ -64,14 +67,34 @@ enum ThemeMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// What sits behind every screen: the plain ground color, or the Sunrise road photo from sign-in.
+/// What sits behind every screen: the plain ground color, the Sunrise road photo from sign-in,
+/// or one of the illustrated scenes.
 enum Backdrop: String, CaseIterable, Identifiable {
-    case plain, sunrise
+    case plain, sunrise, water, mountains, field, forest, sea, night
     var id: String { rawValue }
     var label: String {
         switch self {
         case .plain: "Plain"
         case .sunrise: "Sunrise road"
+        case .water: "Still water"
+        case .mountains: "Mountain dawn"
+        case .field: "Golden field"
+        case .forest: "Forest light"
+        case .sea: "Open sea"
+        case .night: "Night sky"
+        }
+    }
+    /// The picture behind screens; nil for plain.
+    var imageName: String? {
+        switch self {
+        case .plain: nil
+        case .sunrise: "AuthHero"
+        case .water: "BackdropWater"
+        case .mountains: "BackdropMountains"
+        case .field: "BackdropField"
+        case .forest: "BackdropForest"
+        case .sea: "BackdropSea"
+        case .night: "BackdropNight"
         }
     }
 }
@@ -108,7 +131,7 @@ final class ThemeStore {
 
     var palette: Palette {
         let base: Palette = isDark ? .dark : .light
-        return backdrop == .sunrise ? base.overPhoto() : base
+        return backdrop.imageName.map { base.overPhoto($0) } ?? base
     }
     var colorScheme: ColorScheme { isDark ? .dark : .light }
     var readingSize: CGFloat { [15.5, 17.5, 20][textSize] }
@@ -228,7 +251,7 @@ struct AppBackground: View {
 
     var body: some View {
         if palette.photo {
-            Image("AuthHero")
+            Image(palette.photoName)
                 .resizable()
                 .scaledToFill()
                 .overlay { LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom) }
@@ -271,29 +294,29 @@ extension View {
     func formScreen() -> some View { modifier(FormScreen()) }
 }
 
-/// Plain or Sunrise road, as two small previews (More → Appearance and onboarding).
+/// The backdrops as small previews, three to a row (More → Appearance and onboarding).
 struct BackdropChoice: View {
     @Environment(ThemeStore.self) private var theme
     @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 14) {
             ForEach(Backdrop.allCases) { b in
                 Button { withAnimation(.easeInOut(duration: 0.3)) { theme.backdrop = b } } label: {
                     VStack(spacing: 6) {
                         Group {
-                            if b == .sunrise {
-                                Image("AuthHero").resizable().scaledToFill()
+                            if let name = b.imageName {
+                                Image(name).resizable().scaledToFill()
                             } else {
                                 (palette.isDark ? Palette.dark.ground : Palette.light.ground)
                             }
                         }
-                        .frame(height: 76)
+                        .frame(height: 96)
                         .frame(maxWidth: .infinity)
                         .clipShape(.rect(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12)
                             .stroke(theme.backdrop == b ? palette.accent : palette.lineStrong, lineWidth: theme.backdrop == b ? 2.5 : 1))
-                        Text(b.label)
+                        Text(b.label).lineLimit(1).minimumScaleFactor(0.8)
                             .font(.caption.weight(theme.backdrop == b ? .semibold : .regular))
                             .foregroundStyle(theme.backdrop == b ? palette.ink : palette.muted)
                     }

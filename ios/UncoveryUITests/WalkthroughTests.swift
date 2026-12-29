@@ -284,11 +284,13 @@ final class WalkthroughTests: XCTestCase {
         sleep(2)
         snap("08-partners")
         app.navigationBars.buttons.firstMatch.tap()
+        for _ in 0..<4 where !el("Reading voice").isHittable { app.swipeUp() }
         tap("Reading voice")
         sleep(2)
         snap("08-voice")
         app.navigationBars.buttons.firstMatch.tap()
-        app.swipeUp()
+        // The backdrop grid makes the list long: scroll until the row can be tapped.
+        for _ in 0..<5 where !el("Blocked people").isHittable { app.swipeUp() }
         tap("Blocked people")
         sleep(2)
         snap("08-blocked")
@@ -479,6 +481,7 @@ final class WalkthroughTests: XCTestCase {
         snap("17-today")
         tab("More")
         snap("17-more")
+        for _ in 0..<4 where !el("Reading voice").isHittable { app.swipeUp() }
         tap("Reading voice")
         sleep(2)
         snap("17-voices")
@@ -494,7 +497,7 @@ final class WalkthroughTests: XCTestCase {
             sleep(2)
             snap("17-reminder-on")
         }
-        app.swipeUp()
+        for _ in 0..<5 where !el("Support the developer").isHittable { app.swipeUp() }
         tap("Support the developer")
         sleep(4)
         snap("17-tipjar")
