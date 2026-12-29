@@ -1,5 +1,6 @@
 import SwiftUI
 import Supabase
+import AuthenticationServices
 
 /// app/settings/blocked: everyone you blocked, with Unblock.
 struct BlockedPeopleView: View {
@@ -55,6 +56,12 @@ struct DeleteAccountView: View {
     @State private var busy = false
     @State private var error: String?
 
+    private var usesApple: Bool {
+        guard let user = session.user else { return false }
+        return user.identities?.contains { $0.provider == "apple" } == true
+            || user.appMetadata["provider"]?.stringValue == "apple"
+    }
+
     private var ready: Bool { confirm.trimmingCharacters(in: .whitespaces).uppercased() == "DELETE" }
 
     var body: some View {
@@ -91,6 +98,16 @@ struct DeleteAccountView: View {
         error = nil
         do {
             let uid = session.user?.id.uuidString.lowercased()
+            // Signed in with Apple: Apple confirms it's them, then the server revokes the app's
+            // Sign in with Apple grant before the account goes (App Review 5.1.1(v)).
+            if usesApple {
+                guard let code = await AppleReauth.authorizationCode() else {
+                    error = "Confirm with Apple to delete your account. Nothing was deleted."
+                    return
+                }
+                // A revoke that fails (Apple down) doesn't keep someone from deleting their account.
+                _ = try? await supabase.functions.invoke("revoke-apple", options: FunctionInvokeOptions(body: ["code": code]))
+            }
             try await supabase.rpc("delete_my_account").execute()
             // The profile photo lives in storage, outside the tables delete_my_account clears.
             // Removed only once the account is gone (the session token is still valid here), so a
@@ -129,5 +146,47 @@ struct UpdateView: View {
         .background(palette.paper)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Asks Apple for a fresh authorization code (the Sign in with Apple sheet, usually one Face ID
+/// tap). nil when the person cancels or Apple fails.
+@MainActor
+final class AppleReauth: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private var continuation: CheckedContinuation<String?, Never>?
+    private static var current: AppleReauth?
+
+    static func authorizationCode() async -> String? {
+        let reauth = AppleReauth()
+        current = reauth
+        defer { current = nil }
+        return await withCheckedContinuation { c in
+            reauth.continuation = c
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = reauth
+            controller.presentationContextProvider = reauth
+            controller.performRequests()
+        }
+    }
+
+    private func finish(_ code: String?) {
+        continuation?.resume(returning: code)
+        continuation = nil
+    }
+
+    nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        let code = (authorization.credential as? ASAuthorizationAppleIDCredential)?.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+        MainActor.assumeIsolated { finish(code) }
+    }
+
+    nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        MainActor.assumeIsolated { finish(nil) }
+    }
+
+    nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        MainActor.assumeIsolated {
+            UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor()
+        }
     }
 }
