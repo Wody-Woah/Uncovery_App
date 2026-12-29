@@ -587,7 +587,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;
@@ -674,7 +674,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;

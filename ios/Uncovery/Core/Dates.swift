@@ -21,6 +21,14 @@ nonisolated enum Dates {
         return ymd(c.year!, c.month!, c.day!)
     }
 
+    /// The day an evening check-in belongs to: the evening runs until 5 AM, so closing the day
+    /// at 1 AM still closes the day before.
+    static func checkInDay(_ now: Date = .now) -> String {
+        let h = calendar(.current).component(.hour, from: now)
+        let d = localDateString(now)
+        return h < 5 ? addDays(d, -1) : d
+    }
+
     static func ymd(_ y: Int, _ m: Int, _ d: Int) -> String {
         String(format: "%04d-%02d-%02d", y, m, d)
     }

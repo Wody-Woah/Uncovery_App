@@ -195,20 +195,23 @@ struct JournalView: View {
         ready = true
     }
 
-    private func add(_ text: String) async {
-        guard let uid = session.user?.id.uuidString.lowercased() else { return }
+    private func add(_ text: String) async -> Bool {
+        guard let uid = session.user?.id.uuidString.lowercased() else { return false }
         let t = Dates.bookToday()
         if let n: JournalNote = try? await supabase.from("devotion_notes")
             .insert(["user_id": AnyJSON.string(uid), "month": .integer(t.month), "day": .integer(t.day),
                      "note": .string(text), "selected_text": .string(question)])
             .select("id, month, day, note, selected_text, created_at").single().execute().value {
             notes.insert(n, at: 0)
+            return true
         }
+        return false
     }
 
-    private func save(_ n: JournalNote, _ text: String) async {
-        _ = try? await supabase.from("devotion_notes").update(["note": text]).eq("id", value: n.id).execute()
+    private func save(_ n: JournalNote, _ text: String) async -> Bool {
+        guard (try? await supabase.from("devotion_notes").update(["note": text]).eq("id", value: n.id).execute()) != nil else { return false }
         if let i = notes.firstIndex(where: { $0.id == n.id }) { notes[i].note = text }
+        return true
     }
 
     private func remove(_ n: JournalNote) async {
@@ -222,11 +225,13 @@ struct NoteComposer: View {
     let title: String
     let prompt: String?
     let initial: String
-    let onSave: (String) async -> Void
+    /// Returns whether it saved; the sheet stays open with the text if not.
+    let onSave: (String) async -> Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
     @State private var text = ""
     @State private var saving = false
+    @State private var failed = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -243,6 +248,10 @@ struct NoteComposer: View {
                         .padding(14)
                         .background(palette.card, in: .rect(cornerRadius: 14))
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(palette.lineStrong))
+                    if failed {
+                        Text("Couldn\u{2019}t save. Check your connection and tap Save again; your words are still here.")
+                            .font(.footnote).foregroundStyle(.red)
+                    }
                     if let kind = Safety.match(text) { SafetyCardView(kind: kind) }
                 }
                 .padding(20)
@@ -255,7 +264,10 @@ struct NoteComposer: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saving ? "Saving…" : "Save") {
                         saving = true
-                        Task { await onSave(text.trimmingCharacters(in: .whitespacesAndNewlines)); dismiss() }
+                        failed = false
+                        Task {
+                            if await onSave(text.trimmingCharacters(in: .whitespacesAndNewlines)) { dismiss() } else { failed = true; saving = false }
+                        }
                     }
                     .disabled(saving || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

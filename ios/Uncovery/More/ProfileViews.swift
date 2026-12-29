@@ -105,6 +105,8 @@ struct ProfileEditView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .onDisappear {
+            // Leaving before the profile arrived would save the empty fields over the real ones.
+            guard loaded else { return }
             Task {
                 var fields: [String: AnyJSON] = ["bio": bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .null : .string(bio.trimmingCharacters(in: .whitespacesAndNewlines))]
                 let n = name.trimmingCharacters(in: .whitespaces)

@@ -248,11 +248,14 @@ struct GroupsView: View {
 
     private func loadLastMessages(uid: String, ids: [String]) async {
         var latest: [GroupMessage] = []
+        let blockedFilter = AppSession.notBlocked(await session.blockedIds())
+        let client = supabase
         await withTaskGroup(of: GroupMessage?.self) { tasks in
             for gid in ids {
                 tasks.addTask {
-                    try? await supabase.from("group_messages").select().eq("group_id", value: gid)
-                        .order("created_at", ascending: false).limit(1).single().execute().value
+                    var q = client.from("group_messages").select().eq("group_id", value: gid)
+                    if let blockedFilter { q = q.or(blockedFilter) }
+                    return try? await q.order("created_at", ascending: false).limit(1).single().execute().value
                 }
             }
             for await m in tasks { if let m { latest.append(m) } }

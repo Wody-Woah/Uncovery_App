@@ -65,20 +65,35 @@ final class AppSession {
         isAdmin = !rows.isEmpty
     }
 
+    /// People this user blocked. Their messages are hidden everywhere: chats, previews and badges.
+    func blockedIds() async -> [String] {
+        guard let uid = user?.id.uuidString.lowercased() else { return [] }
+        let rows: [BlockedRow] = (try? await supabase.from("blocked_users").select("blocked_id").eq("user_id", value: uid).execute().value) ?? []
+        return rows.map(\.blocked_id)
+    }
+
+    /// PostgREST `or` filter for "not from someone I blocked" that keeps system messages (no sender).
+    nonisolated static func notBlocked(_ ids: [String]) -> String? {
+        ids.isEmpty ? nil : "user_id.is.null,user_id.not.in.(\(ids.joined(separator: ",")))"
+    }
+
     func refreshUnread() async {
         guard let uid = user?.id.uuidString.lowercased() else { return }
+        let blockedFilter = Self.notBlocked(await blockedIds())
+        let client = supabase
         guard let receipts: [ReceiptRow] = try? await supabase.from("group_read_receipts")
             .select("group_id, last_read_at").eq("user_id", value: uid).execute().value else { return }
         var next: [String: Int] = [:]
         await withTaskGroup(of: (String, Int).self) { tasks in
             for r in receipts {
                 tasks.addTask {
-                    let res = try? await supabase.from("group_messages")
+                    var q = client.from("group_messages")
                         .select("id", head: true, count: .exact)
                         .eq("group_id", value: r.group_id)
                         .neq("user_id", value: uid)
                         .gt("created_at", value: r.last_read_at)
-                        .execute()
+                    if let blockedFilter { q = q.or(blockedFilter) }
+                    let res = try? await q.execute()
                     return (r.group_id, res?.count ?? 0)
                 }
             }

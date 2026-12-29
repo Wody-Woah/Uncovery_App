@@ -325,9 +325,13 @@ struct ReaderView: View {
         marking = true
         defer { marking = false }
         let t = Dates.bookToday()
+        // Today's devotion is stamped with its own date, so one opened before midnight and
+        // finished after still counts for the day it was (otherwise the streak would miss it).
+        let year = route.isToday && route.month > t.month ? t.year - 1 : t.year
+        let readOn = route.isToday ? Dates.ymd(year, route.month, route.day) : Dates.localDateString()
         let row: [String: AnyJSON] = [
             "user_id": .string(userId.uuidString.lowercased()), "month": .integer(route.month), "day": .integer(route.day),
-            "year": .integer(t.year), "read_on": .string(Dates.localDateString()),
+            "year": .integer(year), "read_on": .string(readOn),
         ]
         do {
             if route.isToday {

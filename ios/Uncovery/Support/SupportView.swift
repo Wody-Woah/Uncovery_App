@@ -1,5 +1,6 @@
 import SwiftUI
 import Supabase
+import UserNotifications
 
 /// app/support: for a hard moment. Breathe, read a verse, tell partners, or wait out a craving.
 struct SupportView: View {
@@ -45,6 +46,10 @@ struct SupportView: View {
             .task { await load() }
             .navigationDestination(isPresented: $pickPartners) { PartnersView() }
             .onChange(of: pickPartners) { _, open in if !open { Task { await load() } } }
+            // Stopping or leaving the timer, or reaching its end in the app, takes the reminder back.
+            .onChange(of: mode) { _, m in
+                if m != .timer { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.timerNoteID]) }
+            }
         }
     }
 
@@ -69,7 +74,7 @@ struct SupportView: View {
                 }
                 .disabled(told != 0)
                 option("Start a 20-minute timer", "We\u{2019}ll check in when it ends.", icon: "timer") {
-                    timerEnd = .now.addingTimeInterval(20 * 60); mode = .timer
+                    startTimer()
                 }
                 crisis.padding(.top, 10)
             }
@@ -159,7 +164,7 @@ struct SupportView: View {
     private var timerView: some View {
         VStack(spacing: 24) {
             Eyebrow(text: "While this one passes", color: palette.accent)
-            Text(timerInterval: Date.now...timerEnd, countsDown: true)
+            Text(timerInterval: min(Date.now, timerEnd)...timerEnd, countsDown: true)
                 .font(.serif(72)).monospacedDigit().foregroundStyle(palette.ink)
             Text("Put the phone down if you can. Drink some water, step outside, text someone about nothing. We\u{2019}ll check in when it ends.")
                 .font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(maxWidth: 300)
@@ -171,6 +176,21 @@ struct SupportView: View {
             if !Task.isCancelled && mode == .timer { feel = nil; mode = .timerDone }
         }
     }
+
+    /// Starts the 20 minutes and schedules the check-in as a notification, so it reaches the
+    /// person even with the phone locked (the screen asks them to put it down).
+    private func startTimer() {
+        timerEnd = .now.addingTimeInterval(20 * 60)
+        mode = .timer
+        let content = UNMutableNotificationContent()
+        content.title = "Twenty minutes"
+        content.body = "You made it through. How is it now?"
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 20 * 60, repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.timerNoteID, content: content, trigger: trigger))
+    }
+
+    nonisolated static let timerNoteID = "uncovery_craving_timer"
 
     private var timerDone: some View {
         ScrollView {
@@ -197,7 +217,7 @@ struct SupportView: View {
                         .padding(14).cardSurface(radius: 16)
                 }
                 HStack(spacing: 10) {
-                    Button("Another 20") { timerEnd = .now.addingTimeInterval(20 * 60); mode = .timer }.buttonStyle(.glass).frame(maxWidth: .infinity)
+                    Button("Another 20") { startTimer() }.buttonStyle(.glass).frame(maxWidth: .infinity)
                     Button("Back") { mode = .menu }.buttonStyle(.glassProminent).tint(palette.navy).frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)

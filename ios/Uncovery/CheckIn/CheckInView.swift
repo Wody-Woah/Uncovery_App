@@ -20,7 +20,7 @@ struct CheckInView: View {
     @State private var error: String?
     @State private var showSupport = false
 
-    private let today = Dates.localDateString()
+    private let today = Dates.checkInDay()
     private var inRecovery: Bool { session.profile?.inRecovery ?? true }
     private var canSave: Bool { mood != nil && (!inRecovery || stayedClean != nil) }
     private var safety: Safety.Kind? { Safety.match(note) ?? Safety.match(gratitude) }
@@ -256,7 +256,7 @@ struct CheckInView: View {
         }
         if resetClean {
             _ = try? await supabase.from("profiles").update([
-                "clean_date": AnyJSON.string(today), "show_clean_date_card": .bool(true), "updated_at": .string(ISODate.now()),
+                "clean_date": AnyJSON.string(Dates.localDateString()), "show_clean_date_card": .bool(true), "updated_at": .string(ISODate.now()),
             ]).eq("id", value: uid).execute()
             await UserFlags.set(uid, ["shown_clean_milestones": .array([])])
             await session.loadProfile()

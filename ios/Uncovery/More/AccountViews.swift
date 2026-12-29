@@ -90,11 +90,12 @@ struct DeleteAccountView: View {
         defer { busy = false }
         error = nil
         do {
-            // The profile photo lives in storage, outside the tables delete_my_account clears.
-            if let uid = session.user?.id.uuidString.lowercased() {
-                _ = try? await supabase.storage.from("avatars").remove(paths: ["\(uid)/avatar.jpg"])
-            }
+            let uid = session.user?.id.uuidString.lowercased()
             try await supabase.rpc("delete_my_account").execute()
+            // The profile photo lives in storage, outside the tables delete_my_account clears.
+            // Removed only once the account is gone (the session token is still valid here), so a
+            // failed delete never leaves a profile pointing at a missing photo.
+            if let uid { _ = try? await supabase.storage.from("avatars").remove(paths: ["\(uid)/avatar.jpg"]) }
             await session.signOut()
         } catch {
             self.error = "Something went wrong and nothing was deleted. Please try again, or email \(contactEmail)."

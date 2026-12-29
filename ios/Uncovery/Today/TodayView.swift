@@ -35,7 +35,10 @@ struct TodayView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.palette) private var palette
     @State private var path = NavigationPath()
+    @Environment(\.scenePhase) private var scenePhase
     @State private var loaded = false
+    /// The local day the page was last loaded for; coming back on a new day reloads it.
+    @State private var loadedDay = ""
     @State private var devotion: DevotionPreview?
     @State private var themeTitle: String?
     @State private var reads: [String] = []
@@ -93,6 +96,9 @@ struct TodayView: View {
             }
             .background { DawnBackdrop() }
             .refreshable { await load() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, loaded, loadedDay != Dates.localDateString() { Task { await load() } }
+            }
             .task {
                 if !loaded { await load() }
                 #if DEBUG
@@ -697,6 +703,7 @@ struct TodayView: View {
         // Partner cards sit at the top: have them before the first layout, so nothing jumps.
         inbox = await box
         loaded = true
+        loadedDay = Dates.localDateString()
 
         // Grace days: spend one on a missed yesterday, earn one every 7 reads.
         let uid = userId.uuidString.lowercased()
@@ -707,7 +714,7 @@ struct TodayView: View {
 
         // check_ins arrives with migration 0003; without it the evening card stays hidden.
         if let c = try? await supabase.from("check_ins").select("checkin_date", head: true, count: .exact)
-            .eq("user_id", value: uid).eq("checkin_date", value: today).execute().count {
+            .eq("user_id", value: uid).eq("checkin_date", value: Dates.checkInDay()).execute().count {
             checkedInToday = c > 0
         }
 
@@ -743,8 +750,9 @@ struct TodayView: View {
         let rows: [GroupIdRow] = (try? await supabase.from("group_members").select("group_id").eq("user_id", value: uid).execute().value) ?? []
         let ids = rows.map(\.group_id)
         guard !ids.isEmpty else { return nil }
-        let last: GroupMessage? = try? await supabase.from("group_messages").select().in("group_id", values: ids)
-            .order("created_at", ascending: false).limit(1).single().execute().value
+        var lastQuery = supabase.from("group_messages").select().in("group_id", values: ids)
+        if let f = AppSession.notBlocked(await session.blockedIds()) { lastQuery = lastQuery.or(f) }
+        let last: GroupMessage? = try? await lastQuery.order("created_at", ascending: false).limit(1).single().execute().value
         let gid = last?.groupId ?? ids[0]
         async let g: ChatGroup? = try? supabase.from("groups").select("id, name, description, is_public").eq("id", value: gid).limit(1).single().execute().value
         async let mem: [MemberRow]? = try? supabase.from("group_members").select("user_id, role").eq("group_id", value: gid).execute().value

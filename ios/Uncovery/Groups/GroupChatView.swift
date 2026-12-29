@@ -21,6 +21,7 @@ final class ChatModel {
     private(set) var notMember = false
     private(set) var hasMore = true
     private(set) var loadingMore = false
+    @ObservationIgnored private var cursor: String?
     var sendError: String?
     /// Bumped when a new message should scroll the list to the bottom.
     private(set) var scrollTick = 0
@@ -71,26 +72,36 @@ final class ChatModel {
         blocked = Set((await blk ?? []).map(\.blocked_id))
         let raw = await msgs ?? []
         hasMore = raw.count == pageSize
+        cursor = raw.last?.createdAt
         let page = raw.filter(visible).reversed()
         await ensureProfiles(members + page.compactMap(\.userId))
         messages = Array(page)
         await loadReactions(page.map(\.id))
         loading = false
         scrollTick += 1
+        // A first page made only of blocked people's messages shows nothing to scroll from.
+        if messages.isEmpty && hasMore { await loadOlder() }
     }
 
+    /// Pages from the oldest message fetched, not the oldest shown: a page that is all from
+    /// blocked people adds nothing, so it keeps going until something visible arrives.
     func loadOlder() async {
-        guard hasMore, !loadingMore, let oldest = messages.first else { return }
+        guard hasMore, !loadingMore, var before = cursor else { return }
         loadingMore = true
         defer { loadingMore = false }
-        let raw: [GroupMessage] = (try? await supabase.from("group_messages").select().eq("group_id", value: groupId)
-            .lt("created_at", value: oldest.createdAt).order("created_at", ascending: false).limit(pageSize)
-            .execute().value) ?? []
-        hasMore = raw.count == pageSize
-        let page = Array(raw.filter(visible).reversed())
-        await ensureProfiles(page.compactMap(\.userId))
-        messages.insert(contentsOf: page, at: 0)
-        await loadReactions(page.map(\.id))
+        while hasMore {
+            let raw: [GroupMessage] = (try? await supabase.from("group_messages").select().eq("group_id", value: groupId)
+                .lt("created_at", value: before).order("created_at", ascending: false).limit(pageSize)
+                .execute().value) ?? []
+            hasMore = raw.count == pageSize
+            if let last = raw.last?.createdAt { before = last; cursor = last }
+            let page = Array(raw.filter(visible).reversed())
+            guard !page.isEmpty else { continue }
+            await ensureProfiles(page.compactMap(\.userId))
+            messages.insert(contentsOf: page, at: 0)
+            await loadReactions(page.map(\.id))
+            return
+        }
     }
 
     private func visible(_ m: GroupMessage) -> Bool { m.userId.map { !blocked.contains($0) } ?? true }

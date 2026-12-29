@@ -134,6 +134,9 @@ final class Narrator {
     @ObservationIgnored private let player = AVAudioPlayerNode()
     @ObservationIgnored private let format = AVAudioFormat(standardFormatWithSampleRate: Double(KokoroTTSModel.outputSampleRate), channels: 1)!
     @ObservationIgnored private var producer: Task<Void, Never>?
+    /// Bumped by every start and stop: stopping the player still fires the old buffers' callbacks,
+    /// and those must not finish (and count as heard) a session started after them.
+    @ObservationIgnored private var naturalSession = 0
     @ObservationIgnored private var downloadTask: Task<Void, Never>?
     @ObservationIgnored private var previewPlayer: AVAudioPlayer?
     @ObservationIgnored private var engineReady = false
@@ -341,6 +344,7 @@ final class Narrator {
     }
 
     func stop() {
+        naturalSession += 1
         producer?.cancel()
         producer = nil
         if engineReady { player.stop() }
@@ -367,6 +371,8 @@ final class Narrator {
         preparing = true
         player.play()
 
+        naturalSession += 1
+        let sessionId = naturalSession
         let voice = voiceId
         let rate = Float(speed)
         let format = format
@@ -381,7 +387,7 @@ final class Narrator {
                 start(title: title, sections: sections)
                 return
             }
-            let pending = PendingCounter()
+            let pending = PendingCounter(session: sessionId)
             var spoken = 0
             for (i, section) in sections.enumerated() {
                 // Numbers and references spelled out first (the engine reads digits as "ex-ex").
@@ -417,6 +423,8 @@ final class Narrator {
     }
 
     private final class PendingCounter: @unchecked Sendable {
+        let session: Int
+        init(session: Int) { self.session = session }
         var outstanding = 0
         var finishedScheduling = false
     }
@@ -431,7 +439,7 @@ final class Narrator {
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor in
                 pending.outstanding -= 1
-                if pending.finishedScheduling && pending.outstanding == 0 { self?.finishNatural() }
+                if pending.finishedScheduling && pending.outstanding == 0 && pending.session == self?.naturalSession { self?.finishNatural() }
             }
         }
     }
