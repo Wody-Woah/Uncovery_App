@@ -121,6 +121,9 @@ final class AppSession {
     }
 
     func signOut() async {
+        // Daily reminders belong to the person signing out (or deleting their account).
+        Reminders.shared.turnOff()
+        await Push.shared.unregister()
         try? await supabase.auth.signOut()
         clear()
     }

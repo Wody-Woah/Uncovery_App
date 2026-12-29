@@ -354,6 +354,7 @@ final class Narrator {
         paused = false
         preparing = false
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        deactivateSession()
     }
 
     private func startNatural(title: String, sections: [String]) {
@@ -453,6 +454,7 @@ final class Narrator {
         if engine.isRunning { engine.stop() }
         finishedTitle = currentTitle
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        deactivateSession()
     }
 
     private func startSystem(title: String, sections: [String]) {
@@ -474,6 +476,7 @@ final class Narrator {
                 if producer == nil && !system.speaking && !paused {
                     speaking = false
                     finishedTitle = currentTitle
+                    deactivateSession()
                 }
             }
         }
@@ -516,6 +519,11 @@ final class Narrator {
     private func activateSession() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    /// Lets music or a podcast the person had playing pick up again.
+    private func deactivateSession() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func setNowPlaying(title: String) {

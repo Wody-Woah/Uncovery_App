@@ -213,6 +213,12 @@ final class WalkthroughTests: XCTestCase {
 
     func test07_Groups() {
         launch(["-skipOnboarding", "-startTab", "groups"])
+        // Community guidelines are agreed to once per device before groups show.
+        if el("Before you join the conversation").waitForExistence(timeout: 4) {
+            snap("07-guidelines")
+            tap("I agree")
+            sleep(2)
+        }
         snap("07-groups")
         if el("Claude Test Group").waitForExistence(timeout: 4) {
             el("Claude Test Group").tap()

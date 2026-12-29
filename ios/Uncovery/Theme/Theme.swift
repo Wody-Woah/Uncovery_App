@@ -314,8 +314,9 @@ struct BackdropChoice: View {
                         .frame(height: 96)
                         .frame(maxWidth: .infinity)
                         .clipShape(.rect(cornerRadius: 12))
+                        // Drawn inside the tile so the screen edge never trims it.
                         .overlay(RoundedRectangle(cornerRadius: 12)
-                            .stroke(theme.backdrop == b ? palette.accent : palette.lineStrong, lineWidth: theme.backdrop == b ? 2.5 : 1))
+                            .strokeBorder(theme.backdrop == b ? palette.accent : palette.lineStrong, lineWidth: theme.backdrop == b ? 2.5 : 1))
                         Text(b.label).lineLimit(1).minimumScaleFactor(0.8)
                             .font(.caption.weight(theme.backdrop == b ? .semibold : .regular))
                             .foregroundStyle(theme.backdrop == b ? palette.ink : palette.muted)

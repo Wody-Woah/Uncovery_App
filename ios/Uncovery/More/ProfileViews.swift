@@ -25,6 +25,7 @@ struct ProfileEditView: View {
     @State private var avatarBusy = false
     @State private var avatarUrl: String?
     @State private var newPassword = ""
+    @State private var showPasswords = false
     @State private var confirmPassword = ""
     @State private var passwordMsg: (ok: Bool, text: String)?
     @State private var loaded = false
@@ -91,8 +92,19 @@ struct ProfileEditView: View {
 
             if session.user?.appMetadata["provider"]?.stringValue == "email" {
                 Section("Change password") {
-                    SecureField("New password (8+ characters)", text: $newPassword).textContentType(.newPassword)
-                    SecureField("Repeat new password", text: $confirmPassword).textContentType(.newPassword)
+                    Group {
+                        if showPasswords {
+                            TextField("New password (8+ characters)", text: $newPassword)
+                            TextField("Repeat new password", text: $confirmPassword)
+                        } else {
+                            SecureField("New password (8+ characters)", text: $newPassword)
+                            SecureField("Repeat new password", text: $confirmPassword)
+                        }
+                    }
+                    .textContentType(.newPassword)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    Toggle("Show passwords", isOn: $showPasswords)
                     Button("Update password") { Task { await changePassword() } }.disabled(newPassword.isEmpty)
                     if let m = passwordMsg { Text(m.text).font(.footnote).foregroundStyle(m.ok ? palette.accent : .red) }
                 }

@@ -19,6 +19,7 @@ final class ChatModel {
     private(set) var devotionTitle: String?
     private(set) var loading = true
     private(set) var notMember = false
+    private(set) var loadFailed = false
     private(set) var hasMore = true
     private(set) var loadingMore = false
     @ObservationIgnored private var cursor: String?
@@ -44,8 +45,18 @@ final class ChatModel {
 
     func load() async {
         let t = Dates.bookToday()
-        let membership: [MemberRow] = (try? await supabase.from("group_members").select("user_id, role")
-            .eq("group_id", value: groupId).eq("user_id", value: uid).execute().value) ?? []
+        notMember = false
+        loadFailed = false
+        let membership: [MemberRow]
+        do {
+            membership = try await supabase.from("group_members").select("user_id, role")
+                .eq("group_id", value: groupId).eq("user_id", value: uid).execute().value
+        } catch {
+            // Offline or cancelled: say so, rather than claiming they left the group.
+            if messages.isEmpty { loadFailed = true }
+            loading = false
+            return
+        }
         guard !membership.isEmpty else { notMember = true; loading = false; return }
 
         // Posting today's question into the chat (rpc post_daily_question) waits until the live web
@@ -147,6 +158,7 @@ final class ChatModel {
                     guard let self, let m = try? action.decodeRecord(as: GroupMessage.self, decoder: JSONDecoder()) else { continue }
                     guard self.visible(m), !self.messages.contains(where: { $0.id == m.id }) else { continue }
                     await self.ensureProfiles([m.userId].compactMap { $0 })
+                    guard !self.messages.contains(where: { $0.id == m.id }) else { continue }
                     self.messages.append(m)
                     self.scrollTick += 1
                 }
@@ -235,9 +247,10 @@ final class ChatModel {
         }
     }
 
-    func edit(_ m: GroupMessage, to text: String) async {
+    /// Nil when saved, otherwise what to tell the person.
+    func edit(_ m: GroupMessage, to text: String) async -> String? {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty, let i = messages.firstIndex(where: { $0.id == m.id }) else { return }
+        guard !typed.isEmpty, let i = messages.firstIndex(where: { $0.id == m.id }) else { return nil }
         // A reply keeps its quoted line; only the person's own words are edited.
         var prefix = ""
         if m.quoted != nil, let r = m.content.range(of: "\n\n") { prefix = String(m.content[..<r.upperBound]) }
@@ -248,7 +261,12 @@ final class ChatModel {
                 .eq("id", value: m.id).eq("user_id", value: uid).execute()
             messages[i].content = body
             messages[i].updatedAt = now
-        } catch {}
+            return nil
+        } catch {
+            return "\(error)".contains("UNCOVERY_BLOCKED_TERM")
+                ? "That edit includes language we don\u{2019}t allow here."
+                : "Could not save the edit. Check your connection and try again."
+        }
     }
 
     /// Own messages, or anyone's when the person moderates this group. A delete that RLS blocks
@@ -300,10 +318,16 @@ final class ChatModel {
         }
     }
 
-    func block(_ userId: String) async {
-        _ = try? await supabase.from("blocked_users").insert(["user_id": uid, "blocked_id": userId]).execute()
+    func block(_ userId: String) async -> Bool {
+        do {
+            try await supabase.from("blocked_users").insert(["user_id": uid, "blocked_id": userId]).execute()
+        } catch {
+            // Already blocked counts as blocked.
+            guard "\(error)".contains("23505") else { return false }
+        }
         blocked.insert(userId)
         messages.removeAll { $0.userId == userId }
+        return true
     }
 }
 
@@ -321,10 +345,12 @@ struct GroupChatView: View {
     @State private var replyTo: GroupMessage?
     @State private var editing: GroupMessage?
     @State private var reporting: GroupMessage?
+    @State private var reactingTo: GroupMessage?
     @State private var confirmDelete: GroupMessage?
     @State private var blockTarget: String?
     @State private var toast: String?
     @State private var sending = false
+    @State private var agreed = true
     @FocusState private var composerFocused: Bool
 
     init(groupId: String, onLeave: @escaping () -> Void = {}) {
@@ -335,8 +361,19 @@ struct GroupChatView: View {
 
     var body: some View {
         Group {
-            if model.loading {
+            if !agreed {
+                CommunityGate { agreed = true }
+            } else if model.loading {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.loadFailed {
+                ContentUnavailableView {
+                    Label("Couldn\u{2019}t load the chat", systemImage: "wifi.slash")
+                } description: {
+                    Text("Check your connection and try again.")
+                } actions: {
+                    Button("Try again") { Task { await model.load(); await model.subscribe() } }
+                        .buttonStyle(.glassProminent).tint(palette.steel)
+                }
             } else if model.notMember {
                 ContentUnavailableView("Not a member", systemImage: "person.2.slash", description: Text("You\u{2019}re not in this group anymore."))
             } else {
@@ -370,24 +407,36 @@ struct GroupChatView: View {
         }
         .task {
             model.uid = session.user?.id.uuidString.lowercased() ?? ""
+            agreed = CommunityAgreement.agreed(model.uid)
+            Push.shared.activeChatId = groupId
             await model.load()
             await model.subscribe()
             await session.markRead(groupId)
+            // Private groups notify on new messages: ask once, the first time one is opened.
+            if agreed, let g = model.group, !g.community, !model.notMember { await Push.shared.askIfNeeded() }
+        }
+        .onChange(of: agreed) { _, now in
+            if now, let g = model.group, !g.community { Task { await Push.shared.askIfNeeded() } }
         }
         .onDisappear {
+            if Push.shared.activeChatId == groupId { Push.shared.activeChatId = nil }
             Task {
                 await model.unsubscribe()
                 await session.markRead(groupId)
             }
         }
-        .sheet(item: $editing) { m in EditMessageSheet(original: m.body) { await model.edit(m, to: $0) } }
+        .sheet(item: $editing) { m in EditMessageSheet(original: m.body) { if let err = await model.edit(m, to: $0) { show(err) } } }
+        .sheet(item: $reactingTo) { m in
+            ReactionPicker(mine: Set((model.reactions[m.id] ?? [:]).filter(\.value.mine).keys)) { e in
+                Task { await model.toggleReaction(m.id, e) }
+            }
+        }
         .sheet(item: $reporting) { m in ReportSheet(message: m) { reason, note in await model.report(m, reason: reason, note: note) } }
         .alert("Block \(model.name(blockTarget))?", isPresented: Binding(get: { blockTarget != nil }, set: { if !$0 { blockTarget = nil } })) {
             Button("Block", role: .destructive) {
                 if let id = blockTarget {
                     Task {
-                        await model.block(id)
-                        show("Blocked. You won\u{2019}t see their messages.")
+                        show(await model.block(id) ? "Blocked. You won\u{2019}t see their messages." : "Could not block. Check your connection and try again.")
                     }
                 }
             }
@@ -448,6 +497,24 @@ struct GroupChatView: View {
         VStack(alignment: .leading, spacing: 4) {
             Eyebrow(text: "Today\u{2019}s question\(model.devotionTitle.map { " · \($0)" } ?? "")", color: .white.opacity(0.65))
             Text(model.pinnedQuestion).font(.serif(14.5, .regular)).foregroundStyle(.white).lineLimit(3)
+            // Read today's devotion without leaving the group (the web's pinned devotion card).
+            let t = Dates.bookToday()
+            NavigationLink {
+                ReaderView(route: ReaderRoute(month: t.month, day: t.day, isToday: true))
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "book.fill").font(.caption)
+                    Text("Read today\u{2019}s devotion").font(.footnote.weight(.semibold))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(palette.gold)
+                .padding(.top, 8)
+                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.15)).frame(height: 1) }
+                .padding(.top, 4)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -530,11 +597,7 @@ struct GroupChatView: View {
             }
         }
         .controlGroupStyle(.compactMenu)
-        Menu("More reactions", systemImage: "face.smiling") {
-            ForEach(reactionEmojis, id: \.self) { e in
-                Button(e) { Task { await model.toggleReaction(m.id, e) } }
-            }
-        }
+        Button("More reactions", systemImage: "face.smiling") { reactingTo = m }
         Divider()
         Button("Reply", systemImage: "arrowshape.turn.up.left") { replyTo = m; composerFocused = true }
         Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = m.body; show("Copied") }
@@ -737,5 +800,36 @@ struct ReportSheet: View {
                 }
             }
         }
+    }
+}
+
+/// Every reaction in a grid, one tap each (instead of a long menu list).
+struct ReactionPicker: View {
+    let mine: Set<String>
+    let onPick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("React").font(.headline).foregroundStyle(palette.ink)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 10) {
+                ForEach(reactionEmojis, id: \.self) { e in
+                    Button {
+                        onPick(e)
+                        dismiss()
+                    } label: {
+                        Text(e).font(.system(size: 32))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(mine.contains(e) ? palette.accent.opacity(0.25) : palette.card, in: .rect(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("React with \(e)")
+                }
+            }
+        }
+        .padding(20)
+        .presentationDetents([.height(270)])
+        .presentationDragIndicator(.visible)
     }
 }

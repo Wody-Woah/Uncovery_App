@@ -21,9 +21,28 @@ struct GroupsView: View {
     @State private var showCreate = false
     @State private var showJoin = false
     @State private var channels: [RealtimeChannelV2] = []
+    @State private var listeners: [Task<Void, Never>] = []
+    @State private var agreed = false
 
     var body: some View {
         NavigationStack(path: $path) {
+            if agreed { list } else {
+                CommunityGate { agreed = true }
+                    .navigationTitle("Groups")
+            }
+        }
+        .onAppear { agreed = CommunityAgreement.agreed(uid) }
+        .onChange(of: Push.shared.openGroupId, initial: true) { _, id in
+            guard let id else { return }
+            path = NavigationPath()
+            path.append(ChatRoute(groupId: id))
+            Push.shared.openGroupId = nil
+        }
+    }
+
+    private var uid: String { session.user?.id.uuidString.lowercased() ?? "" }
+
+    private var list: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if !loaded {
@@ -62,7 +81,8 @@ struct GroupsView: View {
                 }
             }
             .refreshable { await load() }
-            .task { if !loaded { await load() } }
+            // Reload on every return (from a chat or another tab) so previews and live updates resume.
+            .task { await load() }
             .onDisappear { Task { await unsubscribe() } }
             .navigationDestination(for: ChatRoute.self) { route in
                 GroupChatView(groupId: route.groupId, onLeave: { path = NavigationPath(); Task { await load() } })
@@ -76,7 +96,6 @@ struct GroupsView: View {
             .sheet(item: $rulesFor) { g in
                 CommunityRulesSheet(group: g) { await join(g) }
             }
-        }
     }
 
     // MARK: - Pieces
@@ -297,16 +316,18 @@ struct GroupsView: View {
             let inserts = channel.postgresChange(InsertAction.self, schema: "public", table: "group_messages", filter: .eq("group_id", value: gid))
             try? await channel.subscribeWithError()
             channels.append(channel)
-            Task {
+            listeners.append(Task {
                 for await _ in inserts {
                     await loadLastMessages(uid: uid, ids: ids)
                     await session.refreshUnread()
                 }
-            }
+            })
         }
     }
 
     private func unsubscribe() async {
+        listeners.forEach { $0.cancel() }
+        listeners = []
         for c in channels { await supabase.removeChannel(c) }
         channels = []
     }
@@ -315,7 +336,11 @@ struct GroupsView: View {
         guard let uid = session.user?.id.uuidString.lowercased() else { return }
         let ban: [GroupIdRow] = (try? await supabase.from("group_bans").select("group_id").eq("group_id", value: g.id).eq("user_id", value: uid).execute().value) ?? []
         guard ban.isEmpty else { return }
-        _ = try? await supabase.from("group_members").insert(["group_id": g.id, "user_id": uid, "role": "member"]).execute()
+        do {
+            try await supabase.from("group_members").insert(["group_id": g.id, "user_id": uid, "role": "member"]).execute()
+        } catch {
+            return
+        }
         await session.markRead(g.id)
         await load()
         path.append(ChatRoute(groupId: g.id))
@@ -340,6 +365,43 @@ struct AvatarStack: View {
                 Avatar(url: p.avatarUrl, name: p.displayName, size: size)
                     .overlay(Circle().stroke(ring, lineWidth: 2))
             }
+        }
+    }
+}
+
+/// Shown in place of groups until the person agrees to the community guidelines.
+struct CommunityGate: View {
+    let onAgree: () -> Void
+    @Environment(AppSession.self) private var session
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Before you join the conversation")
+                    .font(.serif(22))
+                    .foregroundStyle(palette.ink)
+                Text(communityRules)
+                    .font(.body)
+                    .foregroundStyle(palette.ink)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardSurface()
+            .padding(18)
+        }
+        .background { AppBackground() }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                CommunityAgreement.agree(session.user?.id.uuidString.lowercased() ?? "")
+                onAgree()
+            } label: {
+                Text("I agree").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 34)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(palette.steel)
+            .controlSize(.large)
+            .padding(20)
         }
     }
 }

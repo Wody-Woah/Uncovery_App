@@ -195,6 +195,7 @@ private struct MoreLinksSections: View {
                 Link("Privacy policy", destination: Backend.webBase.appending(path: "privacy"))
                 Link("Terms of service", destination: Backend.webBase.appending(path: "terms"))
                 NavigationLink { BugReportView() } label: { Label("Report a bug", systemImage: "ladybug") }
+                Link(destination: URL(string: "mailto:\(contactEmail)")!) { Label("Contact us", systemImage: "envelope") }
             }
             .listRowBackground(palette.card)
     

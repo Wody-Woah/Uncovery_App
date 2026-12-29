@@ -15,6 +15,8 @@ struct MembersView: View {
     @State private var blocked: Set<String> = []
     @State private var confirmLeave = false
     @State private var blockTarget: String?
+    @State private var notify = true
+    @State private var muteLoaded = false
 
     var body: some View {
         List {
@@ -34,6 +36,23 @@ struct MembersView: View {
                     }
                 } footer: {
                     Text("Anyone with this code can join. Share it only with people you trust.")
+                }
+            }
+
+            if let g = model.group, !g.community, muteLoaded {
+                Section {
+                    Toggle("Message notifications", isOn: Binding(get: { notify }, set: { on in
+                        notify = on
+                        Task {
+                            if on { await Push.shared.askIfNeeded() }
+                            if !(await Push.setMuted(!on, groupId: g.id, uid: model.uid)) {
+                                notify = !on
+                                notice = "Could not change notifications. Check your connection."
+                            }
+                        }
+                    }))
+                } footer: {
+                    Text("Get a notification when someone posts in \(g.name).")
                 }
             }
 
@@ -80,7 +99,13 @@ struct MembersView: View {
         .formScreen()
         .navigationTitle(model.group?.name ?? "Members")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task {
+            await load()
+            if let g = model.group, !g.community {
+                notify = !(await Push.isMuted(g.id, uid: model.uid))
+                muteLoaded = true
+            }
+        }
         .confirmationDialog("Leave \(model.group?.name ?? "this group")?", isPresented: $confirmLeave, titleVisibility: .visible) {
             Button("Leave group", role: .destructive) { Task { await leave() } }
         } message: {

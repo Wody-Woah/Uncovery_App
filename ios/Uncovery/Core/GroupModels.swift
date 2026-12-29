@@ -116,7 +116,7 @@ let reportReasons = ["Harassment", "Spam", "Inappropriate content", "Harmful lan
 let contactEmail = "george@rootawakeningfarm.org"
 
 let communityRules = """
-This is an open community for anyone on the recovery journey. All are welcome here.
+Groups are for anyone on the recovery journey. All are welcome here.
 
 To keep this a safe space for everyone:
 • Treat every member with kindness and respect
@@ -126,7 +126,17 @@ To keep this a safe space for everyone:
 • Lift one another up — we are all on this journey together
 
 We have zero tolerance for objectionable content or abusive behavior. Members who do not follow these guidelines may be removed at any time, and reports are reviewed within 24 hours.
+
+You can report any message by pressing and holding it, and block anyone from their name. Questions or concerns? Email \(contactEmail).
 """
+
+/// Whether this person has agreed to the community guidelines on this device. Asked once before
+/// they see or post in any group (App Review guideline 1.2).
+enum CommunityAgreement {
+    private static func key(_ uid: String) -> String { "community_rules_agreed_\(uid)" }
+    static func agreed(_ uid: String) -> Bool { !uid.isEmpty && UserDefaults.standard.bool(forKey: key(uid)) }
+    static func agree(_ uid: String) { UserDefaults.standard.set(true, forKey: key(uid)) }
+}
 
 /// Postgres and Realtime send timestamps with microseconds and sometimes without a zone.
 nonisolated enum ISODate {

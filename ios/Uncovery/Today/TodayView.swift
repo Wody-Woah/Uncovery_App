@@ -186,7 +186,7 @@ struct TodayView: View {
                     }
                     .overlay(alignment: .top) {
                         HStack(alignment: .top) {
-                            Eyebrow(text: "Today\(themeTitle.map { " · \($0)" } ?? "") · Day \(Dates.dayOfYear(month: et.month, day: et.day)) of 365",
+                            Eyebrow(text: "Today\(themeTitle.map { " · \($0)" } ?? "")",
                                     color: .white.opacity(0.8))
                             Spacer()
                             Text("\(Reading.minutes(d.body)) min")
@@ -699,6 +699,8 @@ struct TodayView: View {
         guard let userId = session.user?.id else { return }
         // Grace days and milestones read the profile; on a cold start it may not have arrived yet.
         if session.profile == nil { await session.loadProfile() }
+        // Reads finished offline go up first, so the history below includes them.
+        await PendingReads.flush()
         let m = et.month, d = et.day
         async let dev: DevotionPreview? = try? supabase.from("devotions")
             .select("title, verse_reference, body")
@@ -721,8 +723,12 @@ struct TodayView: View {
         }
         themeTitle = await theme?.theme_title ?? DevotionCache.themeTitle(month: m)
         Task { await DevotionCache.refreshIfNeeded() }
-        let rows = await readRows ?? []
-        let allReads = rows.streakDates
+        let uid = userId.uuidString.lowercased()
+        let fetched = await readRows
+        // Offline: the last history fetched plus reads still waiting to be sent.
+        if let fetched { PendingReads.saveHistory(fetched, uid: uid) }
+        let rows = (fetched ?? PendingReads.history(uid)) + PendingReads.pending(uid).map(\.row)
+        let allReads = Array(Set(rows.streakDates)).sorted(by: >)
         readDevotions = rows.devotionsRead(year: et.year)
         reads = Self.showcaseHideRead ? allReads.filter { $0 != today } : allReads
         // Partner cards sit at the top: have them before the first layout, so nothing jumps.
@@ -730,9 +736,9 @@ struct TodayView: View {
         loaded = true
         loadedDay = Dates.localDateString()
 
-        // Grace days: spend one on a missed yesterday, earn one every 7 reads.
-        let uid = userId.uuidString.lowercased()
-        if let before = session.profile {
+        // Grace days: spend one on a missed yesterday, earn one every 7 reads. Only with a fresh
+        // history: an offline guess must never spend one.
+        if fetched != nil, let before = session.profile {
             let g = await Grace.apply(userId: uid, reads: allReads, profile: before, today: today)
             if g.banked != (before.streakFreezes ?? 0) || g.spentOn != nil { await session.loadProfile() }
         }
@@ -752,7 +758,7 @@ struct TodayView: View {
         } else {
             streakStart = nil
         }
-        if streakMilestone == nil, let m = StreakMilestone.due(streak: current, start: streakStart, uid: uid) {
+        if fetched != nil, streakMilestone == nil, let m = StreakMilestone.due(streak: current, start: streakStart, uid: uid) {
             streakMilestone = m
         }
 

@@ -41,7 +41,7 @@ struct ReaderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("\(monthNames[route.month - 1]) \(route.day) · Day \(Dates.dayOfYear(month: route.month, day: route.day))".uppercased())
+                Text("\(monthNames[route.month - 1]) \(route.day)".uppercased())
                     .font(.system(size: 12, weight: .semibold))
                     .tracking(1.2)
                     .foregroundStyle(palette.muted)
@@ -351,6 +351,14 @@ struct ReaderView: View {
         } catch {
             // Already read this day (unique violation) still counts as marked.
             if "\(error)".contains("23505") { marked = true }
+            // No signal: keep the read on the phone and send it when the app is back online.
+            else if PendingReads.isOffline(error) {
+                PendingReads.add(.init(userId: userId.uuidString.lowercased(), month: route.month, day: route.day,
+                                       year: year, readOn: readOn, isToday: route.isToday))
+                marked = true
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                onRead()
+            }
         }
     }
 

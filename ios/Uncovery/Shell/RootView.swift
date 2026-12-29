@@ -90,9 +90,14 @@ struct MainTabView: View {
             }
             #endif
             await session.refreshUnread()
+            await Push.shared.registerIfAllowed()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await session.refreshUnread() } }
+        }
+        // A tapped message notification opens Groups (GroupsView pushes the chat).
+        .onChange(of: Push.shared.openGroupId, initial: true) { _, id in
+            if id != nil { tab = .groups }
         }
     }
 }

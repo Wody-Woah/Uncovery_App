@@ -71,17 +71,30 @@ struct AuthField: View {
     var secure = false
     var content: UITextContentType?
     var keyboard: UIKeyboardType = .default
+    @State private var revealed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Eyebrow(text: label, color: Palette.light.steel)
-            Group {
-                if secure { SecureField("", text: $text) } else { TextField("", text: $text) }
+            HStack(spacing: 8) {
+                Group {
+                    if secure && !revealed { SecureField("", text: $text) } else { TextField("", text: $text) }
+                }
+                .textContentType(content)
+                .keyboardType(keyboard)
+                .textInputAutocapitalization(keyboard == .emailAddress || secure ? .never : .words)
+                .autocorrectionDisabled(keyboard == .emailAddress || secure)
+                if secure {
+                    // Lets people check what they typed.
+                    Button { revealed.toggle() } label: {
+                        Image(systemName: revealed ? "eye.slash" : "eye")
+                            .foregroundStyle(Palette.light.steel)
+                            .frame(width: 32, height: 32)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(revealed ? "Hide password" : "Show password")
+                }
             }
-            .textContentType(content)
-            .keyboardType(keyboard)
-            .textInputAutocapitalization(keyboard == .emailAddress ? .never : .words)
-            .autocorrectionDisabled(keyboard == .emailAddress || secure)
             .padding(.horizontal, 12)
             .frame(height: 46)
             .background(Palette.light.paper, in: .rect(cornerRadius: 12))
@@ -217,7 +230,7 @@ struct SocialSignIn: View {
                         .execute()
                 }
             } catch {
-                self.error = "Apple sign-in is not available yet. Use email or Google for now."
+                self.error = "Apple sign-in didn\u{2019}t finish. Please try again."
             }
         }
     }

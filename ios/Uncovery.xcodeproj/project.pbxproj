@@ -32,6 +32,7 @@
 		5C7BF48AEC4B47201DFB990B /* Narrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1BFB207A7424ED9B06D50C /* Narrator.swift */; };
 		5DE22A3D22532F9FD561AC9F /* UncoveryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37A06F7570EE725CAB8D3E9 /* UncoveryApp.swift */; };
 		60BAA84924A84028ED9A1992 /* am_michael.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 0241593D3E8FEF59A2E1FAF1 /* am_michael.m4a */; };
+		666FD76B3B0C08ED3AE81BD6 /* PendingReads.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1525AF6D6C17D1213B0DD6 /* PendingReads.swift */; };
 		684AB352B4B7172BA2E8AFEE /* Dates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FAF91499090C8F19328AF79 /* Dates.swift */; };
 		6CC0FFD34A2E657160C284B9 /* AccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1805F353FAD9C44B61CF65E7 /* AccountViews.swift */; };
 		6E4D500CB83AF654FB428306 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E6414251C55C96A4AC2EE4E /* OnboardingView.swift */; };
@@ -42,6 +43,7 @@
 		857FAAE992B47BACF0757593 /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D308C3DB8CE64AB7108F5B29 /* AppSession.swift */; };
 		86938B42F27E0496FAD7CE47 /* MembersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D948E80A333835CC3AA8C30 /* MembersView.swift */; };
 		88A7E2C3CDE86FFEE153CC27 /* bf_emma.m4a in Resources */ = {isa = PBXBuildFile; fileRef = D33B48EB6E61543A235FE08F /* bf_emma.m4a */; };
+		8F86982627E34554DDC2BE1A /* Push.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A0A330ADE942985F78C9D44 /* Push.swift */; };
 		A4CA4A6B75254CCE42A8D684 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = B48DF38FA7551EEA81E1D141 /* Reminders.swift */; };
 		A4CDEB0EB1F9BC8B0CB08630 /* TouchIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 007485E8745A03BAB9094DF2 /* TouchIndicator.swift */; };
 		A572702CBC99E972C606AB19 /* Partners.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7911513F5A60A5120D1162F /* Partners.swift */; };
@@ -103,6 +105,7 @@
 		5D5B93780130338F125E5D55 /* Uncovery.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Uncovery.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E79C6C857A7ED0631D3D036 /* Tips.storekit */ = {isa = PBXFileReference; path = Tips.storekit; sourceTree = "<group>"; };
 		61F411167283F2E684462D85 /* UncoveryUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UncoveryUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6A0A330ADE942985F78C9D44 /* Push.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Push.swift; sourceTree = "<group>"; };
 		6B52C3E40F99673F22309B43 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		6C7A7FC092C50FC32E3C0913 /* Backend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backend.swift; sourceTree = "<group>"; };
 		72BFD0584BC7B07E2F36E287 /* GroupChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupChatView.swift; sourceTree = "<group>"; };
@@ -118,6 +121,7 @@
 		9D6CAE11B86EA81D343E6B74 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		A3DD2945655892F5E771D87F /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		A64DCAEEBD1BD46C02A632AE /* BugReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugReportView.swift; sourceTree = "<group>"; };
+		AF1525AF6D6C17D1213B0DD6 /* PendingReads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingReads.swift; sourceTree = "<group>"; };
 		AFDBF2089C54C56DE9BBF2CD /* am_puck.m4a */ = {isa = PBXFileReference; path = am_puck.m4a; sourceTree = "<group>"; };
 		B48DF38FA7551EEA81E1D141 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		C0EA8B6ACB8921D3DBEEE95C /* Safety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Safety.swift; sourceTree = "<group>"; };
@@ -231,7 +235,9 @@
 				39A4E75F377B905249E4677E /* GroupModels.swift */,
 				9D6CAE11B86EA81D343E6B74 /* Models.swift */,
 				C7911513F5A60A5120D1162F /* Partners.swift */,
+				AF1525AF6D6C17D1213B0DD6 /* PendingReads.swift */,
 				72E6A2CF37EDABD5BD9BB946 /* Progress.swift */,
+				6A0A330ADE942985F78C9D44 /* Push.swift */,
 				D0BAC450DFED7EBEF0987B0E /* Recovery.swift */,
 				B48DF38FA7551EEA81E1D141 /* Reminders.swift */,
 				C0EA8B6ACB8921D3DBEEE95C /* Safety.swift */,
@@ -553,8 +559,10 @@
 				5C7BF48AEC4B47201DFB990B /* Narrator.swift in Sources */,
 				6E4D500CB83AF654FB428306 /* OnboardingView.swift in Sources */,
 				A572702CBC99E972C606AB19 /* Partners.swift in Sources */,
+				666FD76B3B0C08ED3AE81BD6 /* PendingReads.swift in Sources */,
 				4A86A5FB0005A89C1AD41A1E /* ProfileViews.swift in Sources */,
 				D7F65EDD36399ACF06A85682 /* Progress.swift in Sources */,
+				8F86982627E34554DDC2BE1A /* Push.swift in Sources */,
 				3D95D82616BE0665C25FAD00 /* ReaderView.swift in Sources */,
 				451259E42E85069EA8EFC3BF /* Recovery.swift in Sources */,
 				FC4219BFB9B10F16C55BEE26 /* ReflectView.swift in Sources */,
@@ -591,7 +599,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;
@@ -678,7 +686,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;

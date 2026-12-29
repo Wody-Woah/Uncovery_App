@@ -3,6 +3,7 @@ import Supabase
 
 @main
 struct UncoveryApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var session = AppSession()
     @State private var theme = ThemeStore()
     @State private var lock = AppLock()

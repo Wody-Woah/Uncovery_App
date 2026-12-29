@@ -51,7 +51,7 @@ nonisolated struct Profile: Decodable, Sendable {
     var firstName: String { (displayName ?? "").split(separator: " ").first.map(String.init) ?? "" }
 }
 
-nonisolated struct ReadRow: Decodable, Sendable {
+nonisolated struct ReadRow: Codable, Sendable {
     let read_on: String
     var month: Int?
     var day: Int?
