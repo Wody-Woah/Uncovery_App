@@ -28,6 +28,7 @@
 		4ABBA5D788C3F4E21C81E4A4 /* SpokenText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24A1E21330D3A4080847D054 /* SpokenText.swift */; };
 		4DD34281B10FF25907B9D1A6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 53D2B6473640F17272A34673 /* Assets.xcassets */; };
 		501032F4B5F82A4B00E99750 /* StreakMilestoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26762967DC6320E64179C22C /* StreakMilestoneView.swift */; };
+		596BA1A102632B1133B31526 /* DevotionCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1541076F665D288AEF2DEA85 /* DevotionCache.swift */; };
 		5C7BF48AEC4B47201DFB990B /* Narrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF1BFB207A7424ED9B06D50C /* Narrator.swift */; };
 		5DE22A3D22532F9FD561AC9F /* UncoveryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37A06F7570EE725CAB8D3E9 /* UncoveryApp.swift */; };
 		60BAA84924A84028ED9A1992 /* am_michael.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 0241593D3E8FEF59A2E1FAF1 /* am_michael.m4a */; };
@@ -79,6 +80,7 @@
 		0241593D3E8FEF59A2E1FAF1 /* am_michael.m4a */ = {isa = PBXFileReference; path = am_michael.m4a; sourceTree = "<group>"; };
 		056D0CBCF477AFF67526236C /* CheckInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInView.swift; sourceTree = "<group>"; };
 		121E1B55C8667868E1A11AB2 /* af_sarah.m4a */ = {isa = PBXFileReference; path = af_sarah.m4a; sourceTree = "<group>"; };
+		1541076F665D288AEF2DEA85 /* DevotionCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevotionCache.swift; sourceTree = "<group>"; };
 		1805F353FAD9C44B61CF65E7 /* AccountViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViews.swift; sourceTree = "<group>"; };
 		1D948E80A333835CC3AA8C30 /* MembersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembersView.swift; sourceTree = "<group>"; };
 		242E1A64D6201609CAB777B6 /* ReflectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectView.swift; sourceTree = "<group>"; };
@@ -225,6 +227,7 @@
 				D308C3DB8CE64AB7108F5B29 /* AppSession.swift */,
 				6C7A7FC092C50FC32E3C0913 /* Backend.swift */,
 				8FAF91499090C8F19328AF79 /* Dates.swift */,
+				1541076F665D288AEF2DEA85 /* DevotionCache.swift */,
 				39A4E75F377B905249E4677E /* GroupModels.swift */,
 				9D6CAE11B86EA81D343E6B74 /* Models.swift */,
 				C7911513F5A60A5120D1162F /* Partners.swift */,
@@ -537,6 +540,7 @@
 				1D246550D4E2C1BF0B1A79E7 /* BugReportView.swift in Sources */,
 				27F04DB148C355EEEC5A8BB3 /* CheckInView.swift in Sources */,
 				684AB352B4B7172BA2E8AFEE /* Dates.swift in Sources */,
+				596BA1A102632B1133B31526 /* DevotionCache.swift in Sources */,
 				16BA50D41AE8B60C5A2BD52E /* GroupChatView.swift in Sources */,
 				D5477F9A436CBE9B0E30D87E /* GroupModels.swift in Sources */,
 				31BD84E2409176CB90F4635A /* GroupsView.swift in Sources */,
@@ -587,7 +591,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;
@@ -674,7 +678,7 @@
 				CODE_SIGN_ENTITLEMENTS = Uncovery/Uncovery.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = Z88JXJDN7R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Uncovery/Info.plist;

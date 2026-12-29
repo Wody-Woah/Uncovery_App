@@ -1,5 +1,6 @@
 import SwiftUI
 import Supabase
+import StoreKit
 
 struct ReaderRoute: Hashable {
     let month: Int
@@ -36,6 +37,7 @@ struct TodayView: View {
     @Environment(\.palette) private var palette
     @State private var path = NavigationPath()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     @State private var loaded = false
     /// The local day the page was last loaded for; coming back on a new day reloads it.
     @State private var loadedDay = ""
@@ -114,7 +116,7 @@ struct TodayView: View {
             }
             .fullScreenCover(isPresented: $showCrisis) { SupportView() }
             .fullScreenCover(isPresented: $showCheckIn, onDismiss: { Task { await load() } }) { CheckInView() }
-            .fullScreenCover(item: Binding(get: { milestone.map { MilestoneItem(m: $0) } }, set: { if $0 == nil { milestone = nil } })) { item in
+            .fullScreenCover(item: Binding(get: { milestone.map { MilestoneItem(m: $0) } }, set: { if $0 == nil { milestone = nil; askForReviewOnce() } })) { item in
                 MilestoneView(days: item.m.days, label: item.m.label)
             }
             .fullScreenCover(item: $streakMilestone) { m in
@@ -543,6 +545,7 @@ struct TodayView: View {
             StreakMilestone.markShown(m, start: start, uid: uid)
         }
         streakMilestone = nil
+        if pendingClean == nil { askForReviewOnce() }
         if let next = pendingClean {
             pendingClean = nil
             Task {
@@ -550,6 +553,21 @@ struct TodayView: View {
                 milestone = next
             }
         }
+    }
+
+    /// Apple's rating prompt, once per app version, right after a milestone is celebrated.
+    /// Apple also caps how often it appears; debug builds skip it so UI tests aren't interrupted.
+    private func askForReviewOnce() {
+        #if !DEBUG
+        let key = "review_prompted_version"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        guard UserDefaults.standard.string(forKey: key) != version else { return }
+        UserDefaults.standard.set(version, forKey: key)
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            requestReview()
+        }
+        #endif
     }
 
     /// Opens the book as a calendar so any day's devotion can be read, not only today's.
@@ -697,8 +715,12 @@ struct TodayView: View {
         // Same daily-active tracking the web home does.
         Task { _ = try? await supabase.rpc("record_user_activity").execute() }
 
-        devotion = await dev
-        themeTitle = await theme?.theme_title
+        // No signal: the copy kept on the phone, refreshed in the background once a day.
+        devotion = await dev ?? DevotionCache.devotion(month: m, day: d).map {
+            DevotionPreview(title: $0.title, verse_reference: $0.verseReference, body: $0.body)
+        }
+        themeTitle = await theme?.theme_title ?? DevotionCache.themeTitle(month: m)
+        Task { await DevotionCache.refreshIfNeeded() }
         let rows = await readRows ?? []
         let allReads = rows.streakDates
         readDevotions = rows.devotionsRead(year: et.year)

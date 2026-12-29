@@ -307,8 +307,9 @@ struct ReaderView: View {
             .not("selected_text", operator: .is, value: "null")
             .execute().value
 
-        devotion = await dev
-        themeTitle = await theme?.theme_title
+        // No signal: the copy kept on the phone (DevotionCache).
+        devotion = await dev ?? DevotionCache.devotion(month: m, day: day)
+        themeTitle = await theme?.theme_title ?? DevotionCache.themeTitle(month: m)
         bookmarked = !(await bm ?? []).isEmpty
         if let row = (await read ?? []).first {
             marked = !route.isToday || row.read_on == Dates.localDateString()

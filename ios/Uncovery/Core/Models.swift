@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct Devotion: Decodable, Sendable, Hashable {
+nonisolated struct Devotion: Codable, Sendable, Hashable {
     let id: String
     let title: String
     let verseReference: String

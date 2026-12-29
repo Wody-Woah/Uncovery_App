@@ -79,6 +79,7 @@ struct StreakMilestoneView: View {
     let milestone: StreakMilestone
     let onDismiss: () -> Void
     @State private var appeared = false
+    @State private var shareImage: Image?
 
     private var number: String {
         switch milestone.days {
@@ -112,11 +113,20 @@ struct StreakMilestoneView: View {
                 .scaleEffect(appeared ? 1 : 0.94)
                 .opacity(appeared ? 1 : 0)
             Spacer(minLength: 12)
-            Button(action: onDismiss) {
-                Text("Keep going")
-                    .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 50)
-                    .foregroundStyle(Color(hex: 0x1E2A3A))
-                    .background(Palette.light.gold, in: .rect(cornerRadius: 14))
+            VStack(spacing: 10) {
+                if let shareImage {
+                    ShareLink(item: shareImage, preview: SharePreview(milestone.badge, image: shareImage)) {
+                        Label("Share this card", systemImage: "square.and.arrow.up")
+                            .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 50)
+                            .foregroundStyle(Color(hex: 0x1E2A3A))
+                            .background(Palette.light.gold, in: .rect(cornerRadius: 14))
+                    }
+                }
+                Button(action: onDismiss) {
+                    Text("Keep going")
+                        .font(.footnote.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 46)
+                        .foregroundStyle(Color(hex: 0x8FA3BA))
+                }
             }
             .buttonStyle(.plain)
         }
@@ -126,6 +136,12 @@ struct StreakMilestoneView: View {
         .preferredColorScheme(.dark)
         .sensoryFeedback(.success, trigger: appeared)
         .onAppear { withAnimation(.spring(duration: 0.5, bounce: 0.25)) { appeared = true } }
+        .task {
+            // The same card as an image, for Messages, Instagram and the rest.
+            let renderer = ImageRenderer(content: card.frame(width: 340))
+            renderer.scale = 3
+            if let ui = renderer.uiImage { shareImage = Image(uiImage: ui) }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
