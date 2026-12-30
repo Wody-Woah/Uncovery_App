@@ -22,7 +22,15 @@ function json(body: unknown, status = 200) {
 }
 
 async function apnsToken(teamId: string, keyId: string, pem: string) {
-  const key = await importPKCS8(pem.replace(/\\n/g, "\n").trim(), "ES256");
+  // Rebuild a clean PEM from whatever was pasted (lost line breaks, literal \n, stray spaces or
+  // quotes, missing BEGIN/END lines): keep only the base64 body and re-wrap it.
+  const body = pem
+    .replace(/\\n/g, "\n")
+    .replace(/-----[A-Z ]+-----/g, "")
+    .replace(/[^A-Za-z0-9+/=]/g, "");
+  const lines = body.match(/.{1,64}/g) ?? [];
+  const clean = `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----`;
+  const key = await importPKCS8(clean, "ES256");
   return await new SignJWT({})
     .setProtectedHeader({ alg: "ES256", kid: keyId })
     .setIssuer(teamId)
@@ -105,6 +113,7 @@ Deno.serve(async (req) => {
 
   const jwt = await apnsToken(teamId, keyId, pem);
   const gone: string[] = [];
+  const failed: string[] = [];
   let sent = 0;
   await Promise.all(tokens.map(async ({ token, env }) => {
     const host = env === "sandbox" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
@@ -122,11 +131,13 @@ Deno.serve(async (req) => {
       });
       if (res.ok) { sent++; return; }
       const reason = (await res.json().catch(() => ({}))).reason ?? "";
+      failed.push(`${env}:${res.status}:${reason}`);
       if (res.status === 410 || ["BadDeviceToken", "Unregistered", "DeviceTokenNotForTopic"].includes(reason)) gone.push(token);
     } catch {
       // One phone failing never stops the rest.
     }
   }));
   if (gone.length) await db.from("device_tokens").delete().in("token", gone);
-  return json({ sent, removed: gone.length });
+  if (failed.length) console.log("apns failures", failed.join(", "));
+  return json({ sent, removed: gone.length, failed });
 });
