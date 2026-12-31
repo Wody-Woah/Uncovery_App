@@ -148,10 +148,11 @@ final class ThemeStore {
         if next != isDark { isDark = next }
     }
 
-    /// The scene's trait collection is the phone's setting; the window's override does not change it.
+    /// The phone's own Light/Dark setting. Read from the screen: the app's dark override (preferredColorScheme)
+    /// also reaches the scene's traits, so reading the scene kept clock mode stuck dark after Dark was chosen.
     private static var systemIsDark: Bool {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        return scene?.traitCollection.userInterfaceStyle == .dark
+        return scene?.screen.traitCollection.userInterfaceStyle == .dark
     }
 
     func adopt(profile: Profile) {

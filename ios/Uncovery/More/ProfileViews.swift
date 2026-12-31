@@ -177,9 +177,12 @@ struct ProfileEditView: View {
         let path = "\(uid)/avatar.jpg"
         do {
             try await supabase.storage.from("avatars").upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg", upsert: true))
+            // The file name never changes, so the saved address carries a version: every screen and
+            // every phone then fetches the new photo instead of a cached old one.
             let url = try supabase.storage.from("avatars").getPublicURL(path: path).absoluteString
+                + "?v=\(Int(Date.now.timeIntervalSince1970))"
             await patch(["avatar_url": .string(url)])
-            avatarUrl = "\(url)?t=\(Int(Date.now.timeIntervalSince1970))"
+            avatarUrl = url
         } catch {}
     }
 

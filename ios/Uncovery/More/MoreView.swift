@@ -228,10 +228,17 @@ struct Avatar: View {
         return parts.isEmpty ? "?" : String(parts).uppercased()
     }
 
+    /// The photo and the address it came from. A photo shows only while its address is the current one,
+    /// so a changed or removed picture never lingers (Apple's AsyncImage kept old photos on Today when the
+    /// picture changed while the profile screen covered it).
+    @State private var loaded: (url: URL, image: UIImage)?
+    private static let cache = NSCache<NSURL, UIImage>()
+
     var body: some View {
-        AsyncImage(url: Self.safeURL(url)) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
+        let current = Self.safeURL(url)
+        Group {
+            if let loaded, loaded.url == current {
+                Image(uiImage: loaded.image).resizable().scaledToFill()
             } else {
                 Text(initials)
                     .font(.system(size: size * 0.38, weight: .semibold))
@@ -242,5 +249,12 @@ struct Avatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(.circle)
+        .task(id: current) {
+            guard let current else { loaded = nil; return }
+            if let hit = Self.cache.object(forKey: current as NSURL) { loaded = (current, hit); return }
+            guard let (data, _) = try? await URLSession.shared.data(from: current), let img = UIImage(data: data) else { return }
+            Self.cache.setObject(img, forKey: current as NSURL)
+            loaded = (current, img)
+        }
     }
 }
